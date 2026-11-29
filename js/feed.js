@@ -67,12 +67,13 @@
 
   async function createPost(author, rawText, options) {
     var opts = options || {};
-    var postType = opts.postType === "embed" ? "embed" : "text";
+    var postType = opts.postType === "embed" ? "embed" : opts.postType === "image" ? "image" : "text";
     var text = U.sanitizeText(rawText || "", U.LIMITS.POST_TEXT_MAX);
 
     var embedProvider = "";
     var embedUrl = "";
     var embedAspect = "16:9";
+    var imageUrl = "";
 
     if (postType === "embed") {
       var parsedEmbed = U.parseSafeEmbedInput(opts.embedRaw || opts.embedUrl);
@@ -86,6 +87,12 @@
         opts.embedAspectOverride && allowedAspects[opts.embedAspectOverride]
           ? opts.embedAspectOverride
           : parsedEmbed.aspect || "16:9";
+    } else if (postType === "image") {
+      var parsedImg = U.parseSafeImageUrl(opts.imageUrl);
+      if (!parsedImg) {
+        throw new Error("Please enter a valid direct image URL (.png, .jpg, .gif, .webp, etc.).");
+      }
+      imageUrl = parsedImg.url;
     } else if (!text) {
       throw new Error("Post text cannot be empty.");
     }
@@ -130,13 +137,16 @@
       createdAt: HMM.serverTimestamp(),
       updatedAt: HMM.serverTimestamp(),
     };
+    if (postType === "image" && imageUrl) {
+      postDoc.imageUrl = imageUrl;
+    }
 
-    var batch = HMM.db.batch();
-    batch.set(HMM.db.collection("posts").doc(postId), postDoc);
-    batch.update(HMM.db.collection("users").doc(author.uid), {
-      postsCount: HMM.increment(1),
-    });
-    await batch.commit();
+    await HMM.db.collection("posts").doc(postId).set(postDoc);
+    HMM.db
+      .collection("users")
+      .doc(author.uid)
+      .update({ postsCount: HMM.increment(1) })
+      .catch(function () {});
 
     // Fire-and-forget mention & tag notifications
     notifyMentionedAndTaggedUsers({
@@ -152,8 +162,11 @@
 
   async function updatePostText(postId, rawText, postObj) {
     var text = U.sanitizeText(rawText, U.LIMITS.POST_TEXT_MAX);
-    var isEmbed = postObj && postObj.postType === "embed" && postObj.embedUrl;
-    if (!text && !isEmbed) throw new Error("Post text cannot be empty.");
+    var hasMedia =
+      postObj &&
+      ((postObj.postType === "embed" && postObj.embedUrl) ||
+        (postObj.postType === "image" && postObj.imageUrl));
+    if (!text && !hasMedia) throw new Error("Post text cannot be empty.");
     await HMM.db.collection("posts").doc(postId).update({
       text: text,
       mentions: U.extractMentions(text),
@@ -163,33 +176,69 @@
   }
 
   async function deletePost(post, isOwnPost) {
-    var batch = HMM.db.batch();
-    batch.delete(HMM.db.collection("posts").doc(post.postId));
+    await HMM.db.collection("posts").doc(post.postId).delete();
     if (isOwnPost) {
-      batch.update(HMM.db.collection("users").doc(post.authorId), {
-        postsCount: HMM.increment(-1),
-      });
+      HMM.db
+        .collection("users")
+        .doc(post.authorId)
+        .update({ postsCount: HMM.increment(-1) })
+        .catch(function () {});
     }
-    await batch.commit();
   }
 
   function subscribeToFeedPosts(pageLimit, onData, onError) {
-    return HMM.db
+    var cap = Math.min(pageLimit || 30, 100);
+    var activeUnsub = null;
+    var fellBack = false;
+
+    function attachFallback() {
+      if (fellBack) return;
+      fellBack = true;
+      activeUnsub = HMM.db
+        .collection("posts")
+        .where("visibility", "==", "public")
+        .limit(cap)
+        .onSnapshot(
+          function (snap) {
+            var posts = snap.docs
+              .map(function (d) { return d.data(); })
+              .sort(function (a, b) { return U.timestampToMs(b.createdAt) - U.timestampToMs(a.createdAt); });
+            onData(posts);
+          },
+          function (err) {
+            console.error("Feed posts fallback listener error:", err);
+            if (onError) onError(err);
+          }
+        );
+    }
+
+    // Order by createdAt desc directly so the newest posts ALWAYS load at the top
+    activeUnsub = HMM.db
       .collection("posts")
-      .where("visibility", "==", "public")
-      .limit(Math.min(pageLimit, 100))
+      .orderBy("createdAt", "desc")
+      .limit(cap)
       .onSnapshot(
         function (snap) {
           var posts = snap.docs
             .map(function (d) { return d.data(); })
+            .filter(function (p) { return p && (!p.visibility || p.visibility === "public"); })
             .sort(function (a, b) { return U.timestampToMs(b.createdAt) - U.timestampToMs(a.createdAt); });
           onData(posts);
         },
         function (err) {
-          console.error("Feed posts listener error:", err);
-          if (onError) onError(err);
+          console.warn("Ordered feed listener fell back:", err);
+          if (activeUnsub) {
+            try { activeUnsub(); } catch (e) {}
+          }
+          attachFallback();
         }
       );
+
+    return function () {
+      if (activeUnsub) {
+        try { activeUnsub(); } catch (e) {}
+      }
+    };
   }
 
   async function getUserPosts(uid) {
@@ -420,14 +469,13 @@
     return type;
   }
 
-  async function addComment(post, author, rawText) {
+  async function addComment(post, author, rawText, replyTarget) {
     var text = U.sanitizeText(rawText, U.LIMITS.COMMENT_TEXT_MAX);
     if (!text) throw new Error("Comment cannot be empty.");
 
     var mentions = U.extractMentions(text).slice(0, 10);
     var commentId = U.generateId("cmt");
-    var batch = HMM.db.batch();
-    batch.set(HMM.db.collection("comments").doc(commentId), {
+    var commentDoc = {
       commentId: commentId,
       postId: post.postId,
       authorId: author.uid,
@@ -440,13 +488,44 @@
       text: text,
       visibility: "public",
       createdAt: HMM.serverTimestamp(),
-    });
-    batch.update(HMM.db.collection("posts").doc(post.postId), {
-      commentsCount: HMM.increment(1),
-    });
-    await batch.commit();
+    };
 
-    if (post.authorId !== author.uid) {
+    if (replyTarget && replyTarget.parentCommentId) {
+      commentDoc.parentCommentId = String(replyTarget.parentCommentId).slice(0, 128);
+      if (replyTarget.replyToAuthorId) {
+        commentDoc.replyToAuthorId = String(replyTarget.replyToAuthorId).slice(0, 128);
+      }
+      if (replyTarget.replyToAuthorName) {
+        commentDoc.replyToAuthorName = U.sanitizeText(replyTarget.replyToAuthorName, 80);
+      }
+      if (replyTarget.replyToAuthorUsername) {
+        commentDoc.replyToAuthorUsername = U.normalizeUsername(replyTarget.replyToAuthorUsername).slice(0, 30);
+      }
+    }
+
+    await HMM.db.collection("comments").doc(commentId).set(commentDoc);
+    HMM.db
+      .collection("posts")
+      .doc(post.postId)
+      .update({ commentsCount: HMM.increment(1) })
+      .catch(function () {});
+
+    var replyRecipientId =
+      replyTarget && replyTarget.replyToAuthorId && replyTarget.replyToAuthorId !== author.uid
+        ? replyTarget.replyToAuthorId
+        : "";
+
+    if (replyRecipientId) {
+      await U.createNotificationRecord({
+        recipientId: replyRecipientId,
+        sender: author,
+        type: "comment",
+        referenceId: post.postId,
+        message: author.name + " replied to your comment.",
+      });
+    }
+
+    if (post.authorId !== author.uid && post.authorId !== replyRecipientId) {
       await U.createNotificationRecord({
         recipientId: post.authorId,
         sender: author,
@@ -463,7 +542,7 @@
         mentions: mentions,
         taggedUsers: [],
         contextKind: "comment",
-        excludeUid: post.authorId,
+        excludeUid: replyRecipientId || post.authorId,
       });
     }
 
@@ -471,12 +550,12 @@
   }
 
   async function deleteComment(postId, commentId) {
-    var batch = HMM.db.batch();
-    batch.delete(HMM.db.collection("comments").doc(commentId));
-    batch.update(HMM.db.collection("posts").doc(postId), {
-      commentsCount: HMM.increment(-1),
-    });
-    await batch.commit();
+    await HMM.db.collection("comments").doc(commentId).delete();
+    HMM.db
+      .collection("posts")
+      .doc(postId)
+      .update({ commentsCount: HMM.increment(-1) })
+      .catch(function () {});
   }
 
   async function incrementShareCount(postId) {
@@ -637,7 +716,13 @@
 
   function openSharePostModal(post, onQuotePost) {
     var shareUrl = window.location.href.split("#")[0] + "#feed?post=" + encodeURIComponent(post.postId);
-    var rawText = post.text || (post.postType === "embed" ? "Shared an embedded video on KLORIX" : "");
+    var rawText =
+      post.text ||
+      (post.postType === "embed"
+        ? "Shared an embedded video on KLORIX"
+        : post.postType === "image"
+        ? "Shared a photo on KLORIX"
+        : "");
     var previewText = String(rawText).slice(0, 140) + (String(rawText).length > 140 ? "…" : "");
 
     U.openModal(
@@ -723,7 +808,83 @@
     var commentReactUnsubs = new Map();
     var mentionCleanups = [];
     var openComments = new Set();
+    var expandedPostTexts = new Set();
+    var replyTargetsByPost = new Map();
     var activePromos = opts.promos || [];
+
+    var POST_TRUNCATE_CHARS = 260;
+    var POST_TRUNCATE_LINES = 5;
+
+    function isLongPostText(text) {
+      var str = String(text || "");
+      if (str.length > POST_TRUNCATE_CHARS) return true;
+      var lines = str.split("\n");
+      return lines.length > POST_TRUNCATE_LINES;
+    }
+
+    function getTruncatedPostPreview(text) {
+      var str = String(text || "");
+      var lines = str.split("\n");
+      var sliced = str;
+      if (lines.length > POST_TRUNCATE_LINES) {
+        sliced = lines.slice(0, POST_TRUNCATE_LINES - 1).join("\n");
+      }
+      if (sliced.length > POST_TRUNCATE_CHARS - 20) {
+        var cut = sliced.slice(0, POST_TRUNCATE_CHARS - 20);
+        var lastSpace = cut.lastIndexOf(" ");
+        if (lastSpace > POST_TRUNCATE_CHARS - 90) {
+          cut = cut.slice(0, lastSpace);
+        }
+        sliced = cut;
+      }
+      return sliced.replace(/\s+$/, "");
+    }
+
+    function renderPostBodyHtml(post) {
+      var text = String((post && post.text) || "");
+      if (!text) return "";
+      if (!isLongPostText(text)) {
+        return U.linkifyText(text);
+      }
+      var isExp = expandedPostTexts.has(post.postId);
+      if (isExp) {
+        return (
+          U.linkifyText(text) +
+          ' <button type="button" class="post-see-more-btn" data-toggle-expand-post="' +
+          U.escapeHtml(post.postId) +
+          '">See less</button>'
+        );
+      }
+      return (
+        U.linkifyText(getTruncatedPostPreview(text)) +
+        '… <button type="button" class="post-see-more-btn" data-toggle-expand-post="' +
+        U.escapeHtml(post.postId) +
+        '">See more</button>'
+      );
+    }
+
+    function updateReplyBanner(postId) {
+      var bar = container.querySelector('[data-reply-bar="' + CSS.escape(postId) + '"]');
+      var form = container.querySelector('[data-comment-form="' + CSS.escape(postId) + '"]');
+      var input = form ? form.querySelector("input") : null;
+      var target = replyTargetsByPost.get(postId);
+      if (bar) {
+        if (target) {
+          bar.innerHTML =
+            '<span>' + U.ICONS.reply + ' Replying to <strong>' + U.escapeHtml(target.replyToAuthorName || "Member") + "</strong></span>" +
+            '<button type="button" class="comment-reply-cancel" data-cancel-reply="' + U.escapeHtml(postId) + '" aria-label="Cancel reply">' + U.ICONS.close + "</button>";
+          bar.classList.remove("hidden");
+        } else {
+          bar.innerHTML = "";
+          bar.classList.add("hidden");
+        }
+      }
+      if (input) {
+        input.placeholder = target
+          ? "Write a reply to " + (target.replyToAuthorName || "Member") + "..."
+          : "Write a comment... (type @ to mention)";
+      }
+    }
 
     function getMyPostReaction(postId) {
       var list = reactionsByPost.get(postId) || [];
@@ -753,6 +914,65 @@
       mentionCleanups = [];
     }
 
+    function renderSingleCommentItem(c, postId, isReply, rootParentId) {
+      var canDelete = !readOnly && (c.authorId === ctx.user.uid || ctx.isAdmin);
+      var isAdm = U.isOfficialAdminUser(c);
+      var isVer = isAdm || U.isVerifiedUser(c);
+      var cReacts = getCommentReactions(postId, c.commentId);
+      var myCReact = getMyCommentReaction(postId, c.commentId);
+      var myMeta = myCReact ? U.getReactionMeta(myCReact) : null;
+      var summary = summarizeReactions(cReacts);
+      var replyTagHtml =
+        isReply && c.replyToAuthorName
+          ? '<span class="comment-reply-to-tag">' +
+            U.ICONS.reply +
+            " " +
+            U.escapeHtml(c.replyToAuthorName) +
+            "</span> "
+          : "";
+
+      return (
+        '<div class="comment-item' + (isReply ? " comment-item-reply" : "") + '">' +
+        '<a href="#profile?uid=' + encodeURIComponent(c.authorId) + '">' +
+        U.renderAvatarHtml({ name: c.authorName, avatarUrl: c.authorAvatarUrl, avatarColor: c.authorAvatarColor, size: "xs", isAdmin: isAdm, isVerified: isVer }) +
+        "</a>" +
+        '<div class="comment-bubble-wrap">' +
+        '<div class="comment-bubble">' +
+        '<div class="comment-bubble-top">' +
+        '<a href="#profile?uid=' + encodeURIComponent(c.authorId) + '" class="comment-author">' + U.escapeHtml(c.authorName) +
+        (isVer ? " " + U.renderVerifiedBadgeHtml(c, "compact") : "") + "</a>" +
+        '<span class="comment-time">' + U.escapeHtml(U.formatRelativeTime(c.createdAt)) + "</span>" +
+        "</div>" +
+        '<div class="comment-text">' + replyTagHtml + U.linkifyText(c.text) + "</div>" +
+        "</div>" +
+        '<div class="comment-actions">' +
+        (!readOnly
+          ? '<div class="reaction-picker-wrap reaction-picker-inline">' +
+            '<button type="button" class="comment-react-btn ' + (myCReact ? "reacted" : "") + '" ' +
+            (myMeta ? 'style="color:' + myMeta.color + ';" ' : "") +
+            'data-comment-quick-react="' + U.escapeHtml(c.commentId) + '" data-post-id="' + U.escapeHtml(postId) + '">' +
+            (myMeta ? myMeta.emoji + " " + myMeta.label : "Like") + "</button>" +
+            renderReactionDockHtml("data-comment-react", c.commentId + "|" + postId, true) +
+            "</div>" +
+            '<button type="button" class="comment-reply-btn" data-reply-comment="' + U.escapeHtml(c.commentId) +
+            '" data-post-id="' + U.escapeHtml(postId) +
+            '" data-root-id="' + U.escapeHtml(rootParentId || c.commentId) +
+            '" data-author-id="' + U.escapeHtml(c.authorId) +
+            '" data-author-name="' + U.escapeHtml(c.authorName) +
+            '" data-author-username="' + U.escapeHtml(c.authorUsername || "") + '">Reply</button>'
+          : "") +
+        (summary.total > 0
+          ? '<button type="button" class="comment-react-summary" data-view-comment-reactors="' + U.escapeHtml(c.commentId) +
+            '" data-post-id="' + U.escapeHtml(postId) + '" title="' + U.escapeHtml(buildReactorTooltip(cReacts)) + '">' +
+            summary.topTypes.map(function (t) { return U.getReactionMeta(t).emoji; }).join("") +
+            ' <span class="tabular-nums">' + summary.total + "</span></button>"
+          : "") +
+        (canDelete ? '<button type="button" data-del-comment="' + U.escapeHtml(c.commentId) + '" data-post-id="' + U.escapeHtml(postId) + '">Delete</button>' : "") +
+        (!readOnly && c.authorId !== ctx.user.uid ? '<button type="button" data-report-comment="' + U.escapeHtml(c.commentId) + '">Report</button>' : "") +
+        "</div></div></div>"
+      );
+    }
+
     function renderCommentsList(postId) {
       var listEl = container.querySelector('[data-comments-list="' + CSS.escape(postId) + '"]');
       if (!listEl) return;
@@ -767,49 +987,43 @@
         listEl.innerHTML = '<p class="text-muted" style="font-size:13px;padding:4px 0;">No comments yet. Start the conversation!</p>';
         return;
       }
-      listEl.innerHTML = comments
-        .map(function (c) {
-          var canDelete = !readOnly && (c.authorId === ctx.user.uid || ctx.isAdmin);
-          var isAdm = U.isOfficialAdminUser(c);
-          var isVer = isAdm || U.isVerifiedUser(c);
-          var cReacts = getCommentReactions(postId, c.commentId);
-          var myCReact = getMyCommentReaction(postId, c.commentId);
-          var myMeta = myCReact ? U.getReactionMeta(myCReact) : null;
-          var summary = summarizeReactions(cReacts);
 
-          return (
-            '<div class="comment-item">' +
-            '<a href="#profile?uid=' + encodeURIComponent(c.authorId) + '">' +
-            U.renderAvatarHtml({ name: c.authorName, avatarUrl: c.authorAvatarUrl, avatarColor: c.authorAvatarColor, size: "xs", isAdmin: isAdm, isVerified: isVer }) +
-            "</a>" +
-            '<div class="comment-bubble-wrap">' +
-            '<div class="comment-bubble">' +
-            '<div class="comment-bubble-top">' +
-            '<a href="#profile?uid=' + encodeURIComponent(c.authorId) + '" class="comment-author">' + U.escapeHtml(c.authorName) +
-            (isVer ? " " + U.renderVerifiedBadgeHtml(c, "compact") : "") + "</a>" +
-            '<span class="comment-time">' + U.escapeHtml(U.formatRelativeTime(c.createdAt)) + "</span>" +
-            "</div>" +
-            '<div class="comment-text">' + U.linkifyText(c.text) + "</div>" +
-            "</div>" +
-            '<div class="comment-actions">' +
-            (!readOnly
-              ? '<div class="reaction-picker-wrap reaction-picker-inline">' +
-                '<button type="button" class="comment-react-btn ' + (myCReact ? "reacted" : "") + '" ' +
-                (myMeta ? 'style="color:' + myMeta.color + ';" ' : "") +
-                'data-comment-quick-react="' + U.escapeHtml(c.commentId) + '" data-post-id="' + U.escapeHtml(postId) + '">' +
-                (myMeta ? myMeta.emoji + " " + myMeta.label : "Like") + "</button>" +
-                renderReactionDockHtml("data-comment-react", c.commentId + "|" + postId, true) +
+      var topLevel = [];
+      var repliesByParent = new Map();
+      var byId = new Map();
+      comments.forEach(function (c) {
+        if (c && c.commentId) byId.set(c.commentId, c);
+      });
+
+      comments.forEach(function (c) {
+        if (c.parentCommentId && byId.has(c.parentCommentId)) {
+          if (!repliesByParent.has(c.parentCommentId)) {
+            repliesByParent.set(c.parentCommentId, []);
+          }
+          repliesByParent.get(c.parentCommentId).push(c);
+        } else {
+          topLevel.push(c);
+        }
+      });
+
+      listEl.innerHTML = topLevel
+        .map(function (parent) {
+          var replies = repliesByParent.get(parent.commentId) || [];
+          var repliesHtml =
+            replies.length > 0
+              ? '<div class="comment-replies-list">' +
+                replies
+                  .map(function (rep) {
+                    return renderSingleCommentItem(rep, postId, true, parent.commentId);
+                  })
+                  .join("") +
                 "</div>"
-              : "") +
-            (summary.total > 0
-              ? '<button type="button" class="comment-react-summary" data-view-comment-reactors="' + U.escapeHtml(c.commentId) +
-                '" data-post-id="' + U.escapeHtml(postId) + '" title="' + U.escapeHtml(buildReactorTooltip(cReacts)) + '">' +
-                summary.topTypes.map(function (t) { return U.getReactionMeta(t).emoji; }).join("") +
-                ' <span class="tabular-nums">' + summary.total + "</span></button>"
-              : "") +
-            (canDelete ? '<button type="button" data-del-comment="' + U.escapeHtml(c.commentId) + '" data-post-id="' + U.escapeHtml(postId) + '">Delete</button>' : "") +
-            (!readOnly && c.authorId !== ctx.user.uid ? '<button type="button" data-report-comment="' + U.escapeHtml(c.commentId) + '">Report</button>' : "") +
-            "</div></div></div>"
+              : "";
+          return (
+            '<div class="comment-thread">' +
+            renderSingleCommentItem(parent, postId, false, parent.commentId) +
+            repliesHtml +
+            "</div>"
           );
         })
         .join("");
@@ -897,6 +1111,9 @@
         var wasEdited = U.timestampToMs(post.updatedAt) - U.timestampToMs(post.createdAt) > 2000;
         var commentsVisible = openComments.has(post.postId);
         var isEmbedPost = post.postType === "embed" && post.embedUrl;
+        var isImagePost = post.postType === "image" && post.imageUrl;
+        var parsedImgObj = isImagePost ? U.parseSafeImageUrl(post.imageUrl) : null;
+        var safePostImageUrl = parsedImgObj ? parsedImgObj.url : (isImagePost ? U.safeAvatarUrl(post.imageUrl) : "");
         var embedHtml = isEmbedPost
           ? U.renderEmbedPlayerHtml({
               provider: post.embedProvider,
@@ -904,7 +1121,15 @@
               aspect: post.embedAspect || "16:9",
             })
           : "";
-        var smartPreview = !isEmbedPost ? U.renderSmartPreviewHtml(post.text) : "";
+        var imagePostHtml = safePostImageUrl
+          ? '<div class="post-image-wrap">' +
+            '<button type="button" class="media-lightbox-trigger" data-lightbox-img="' + U.escapeHtml(safePostImageUrl) + '" aria-label="View full image">' +
+            '<img src="' + U.escapeHtml(safePostImageUrl) + '" alt="Shared photo" class="post-image-media" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest(\'.post-image-wrap\').classList.add(\'post-image-broken\')" />' +
+            "</button>" +
+            '<div class="post-image-error">Image could not be loaded from this URL.</div>' +
+            "</div>"
+          : "";
+        var smartPreview = !isEmbedPost && !isImagePost ? U.renderSmartPreviewHtml(post.text) : "";
         var isHighlighted = highlightPostId && highlightPostId === post.postId;
         var taggedLine = renderTaggedLine(post.taggedUsers);
 
@@ -951,6 +1176,8 @@
                 ? U.ICONS.globe + " Facebook Post"
                 : U.ICONS.video + " Video") +
               "</span>"
+            : isImagePost
+            ? '<span>·</span><span class="post-embed-pill">' + U.ICONS.image + " Photo</span>"
             : "") +
           (wasEdited ? "<span>· Edited</span>" : "") + "</div>" +
           "</div></div>" +
@@ -965,8 +1192,9 @@
             : "") +
           "</div>" +
           (post.text
-            ? '<div class="post-body" data-post-body="' + U.escapeHtml(post.postId) + '">' + U.linkifyText(post.text) + "</div>"
+            ? '<div class="post-body" data-post-body="' + U.escapeHtml(post.postId) + '">' + renderPostBodyHtml(post) + "</div>"
             : '<div class="post-body hidden" data-post-body="' + U.escapeHtml(post.postId) + '"></div>') +
+          imagePostHtml +
           embedHtml +
           smartPreview +
           (!readOnly
@@ -996,9 +1224,10 @@
             : "") +
           '<div class="comments-section ' + (commentsVisible ? "" : "hidden") + '" data-comments-box="' + U.escapeHtml(post.postId) + '">' +
           (!readOnly
-            ? '<form class="comment-form" data-comment-form="' + U.escapeHtml(post.postId) + '">' +
+            ? '<div class="comment-replying-bar hidden" data-reply-bar="' + U.escapeHtml(post.postId) + '"></div>' +
+              '<form class="comment-form" data-comment-form="' + U.escapeHtml(post.postId) + '">' +
               '<input type="text" maxlength="' + U.LIMITS.COMMENT_TEXT_MAX + '" placeholder="Write a comment... (type @ to mention)" required />' +
-              '<button type="submit" class="btn btn-primary btn-sm">Reply</button></form>'
+              '<button type="submit" class="btn btn-primary btn-sm">Send</button></form>'
             : "") +
           '<div class="comment-list" data-comments-list="' + U.escapeHtml(post.postId) + '"><p class="text-muted" style="font-size:13px;">Loading comments...</p></div>' +
           "</div></article>"
@@ -1024,6 +1253,7 @@
         if (postsMap.has(postId)) {
           openCommentsForPost(postId);
           renderCommentsList(postId);
+          updateReplyBanner(postId);
         }
       });
 
@@ -1095,6 +1325,18 @@
       var lightboxBtn = e.target.closest("[data-lightbox-img]");
       if (lightboxBtn) {
         U.openImageLightbox(lightboxBtn.dataset.lightboxImg);
+        return;
+      }
+
+      var expandPostBtn = e.target.closest("[data-toggle-expand-post]");
+      if (expandPostBtn) {
+        var expPid = expandPostBtn.dataset.toggleExpandPost;
+        var expPost = postsMap.get(expPid);
+        if (!expPost) return;
+        if (expandedPostTexts.has(expPid)) expandedPostTexts.delete(expPid);
+        else expandedPostTexts.add(expPid);
+        var bodyEl = container.querySelector('[data-post-body="' + CSS.escape(expPid) + '"]');
+        if (bodyEl) bodyEl.innerHTML = renderPostBodyHtml(expPost);
         return;
       }
 
@@ -1331,6 +1573,33 @@
         return;
       }
 
+      var replyCmtBtn = e.target.closest("[data-reply-comment]");
+      if (replyCmtBtn) {
+        var repPostId = replyCmtBtn.dataset.postId;
+        var repRootId = replyCmtBtn.dataset.rootId || replyCmtBtn.dataset.replyComment;
+        replyTargetsByPost.set(repPostId, {
+          parentCommentId: repRootId,
+          replyToAuthorId: replyCmtBtn.dataset.authorId || "",
+          replyToAuthorName: replyCmtBtn.dataset.authorName || "Member",
+          replyToAuthorUsername: replyCmtBtn.dataset.authorUsername || "",
+        });
+        updateReplyBanner(repPostId);
+        var repInput = container.querySelector('[data-comment-form="' + CSS.escape(repPostId) + '"] input');
+        if (repInput) {
+          repInput.focus();
+          repInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        return;
+      }
+
+      var cancelReplyBtn = e.target.closest("[data-cancel-reply]");
+      if (cancelReplyBtn) {
+        var crPostId = cancelReplyBtn.dataset.cancelReply;
+        replyTargetsByPost.delete(crPostId);
+        updateReplyBanner(crPostId);
+        return;
+      }
+
       var delCmtBtn = e.target.closest("[data-del-comment]");
       if (delCmtBtn) {
         delCmtBtn.disabled = true;
@@ -1364,10 +1633,15 @@
       var input = form.querySelector("input");
       var submitBtn = form.querySelector('button[type="submit"]');
       if (!post || !input || !input.value.trim()) return;
+      var activeReply = replyTargetsByPost.get(pid) || null;
       submitBtn.disabled = true;
       try {
-        await addComment(post, ctx.profile, input.value);
+        await addComment(post, ctx.profile, input.value, activeReply);
         input.value = "";
+        if (activeReply) {
+          replyTargetsByPost.delete(pid);
+          updateReplyBanner(pid);
+        }
       } catch (err) {
         U.showToast(U.getFriendlyErrorMessage(err), "error");
       } finally {
@@ -1423,64 +1697,21 @@
     } catch (e) {}
   }
 
-  function rankSmartFeedPosts(posts, viewerUid, socialState) {
+  function rankSmartFeedPosts(posts) {
     if (!Array.isArray(posts) || posts.length <= 1) return posts || [];
-    var visited = getVisitedProfilesMap();
-    var now = Date.now();
-
-    var preferred = [];
-    var community = [];
-
-    posts.forEach(function (p) {
-      var ts = U.timestampToMs(p.createdAt) || 0;
-      var ageHours = Math.max(0, (now - ts) / 3600000);
-      var isOwn = p.authorId === viewerUid;
-      var isFriend = socialState && socialState.friendUids && socialState.friendUids.has(p.authorId);
-      var isFollowing = socialState && socialState.followingUids && socialState.followingUids.has(p.authorId);
-      var visitRec = visited[p.authorId];
-      var visitCount = visitRec ? visitRec.count || 0 : 0;
-
-      // Freshness decay combined with personal relationship affinity
-      var recencyScore = Math.max(0, 120 - ageHours * 1.4);
-      var affinityBoost =
-        (isOwn ? (ageHours < 6 ? 70 : 25) : 0) +
-        (isFriend ? 55 : 0) +
-        (isFollowing ? 38 : 0) +
-        Math.min(visitCount * 8, 32);
-
-      var entry = { post: p, score: recencyScore + affinityBoost, ts: ts };
-      if (isOwn || isFriend || isFollowing || visitCount >= 2) {
-        preferred.push(entry);
-      } else {
-        community.push(entry);
-      }
+    // Always keep the newest / most recent posts at the very top (including new users)
+    return posts.slice().sort(function (a, b) {
+      return U.timestampToMs(b.createdAt) - U.timestampToMs(a.createdAt);
     });
-
-    preferred.sort(function (a, b) { return b.score - a.score || b.ts - a.ts; });
-    community.sort(function (a, b) { return b.score - a.score || b.ts - a.ts; });
-
-    // Show friends/following/visited posts prominently first, then naturally interleave community discovery posts
-    var result = [];
-    var pIdx = 0;
-    var cIdx = 0;
-    while (pIdx < preferred.length || cIdx < community.length) {
-      for (var k = 0; k < 2 && pIdx < preferred.length; k++) {
-        result.push(preferred[pIdx++].post);
-      }
-      if (cIdx < community.length) {
-        result.push(community[cIdx++].post);
-      }
-    }
-    return result;
   }
 
   // ============================================================================
-  // REUSABLE FACEBOOK-STYLE COMPACT CLICK-TO-EXPAND POST COMPOSER
+  // REUSABLE COMPACT CLICK-TO-EXPAND POST COMPOSER (TEXT / IMAGE URL / EMBED)
   // ============================================================================
   function mountCompactComposer(containerEl, ctx, options) {
     if (!containerEl) return { cleanup: function () {}, expandWithText: function () {} };
     var opts = options || {};
-    var composerMode = "text"; // 'text' | 'embed'
+    var composerMode = "text"; // 'text' | 'image' | 'embed'
     var selectedEmbedAspect = "auto";
     var isExpanded = false;
     var isMeAdmin = U.isOfficialAdminUser(ctx.profile) || ctx.isAdmin;
@@ -1506,7 +1737,7 @@
       "</a>" +
       "</div>" +
 
-      // Expanded inline composer (hidden until user clicks/taps the prompt box)
+      // Compact expanded inline composer (hidden until user clicks/taps the prompt box)
       '<div class="fb-composer-expanded hidden" id="' + uidPrefix + '_expanded">' +
       '<div class="fb-composer-exp-head">' +
       '<div class="fb-composer-exp-author">' +
@@ -1514,30 +1745,41 @@
         name: ctx.profile.name,
         avatarUrl: ctx.profile.avatarUrl,
         avatarColor: ctx.profile.avatarColor,
-        size: "sm",
+        size: "xs",
         isAdmin: isMeAdmin,
         isVerified: isMeVerified,
       }) +
       '<div class="fb-composer-exp-meta"><strong class="name-with-badge">' + U.escapeHtml(ctx.profile.name) +
       (isMeVerified ? " " + U.renderVerifiedBadgeHtml(ctx.profile, "compact") : "") + "</strong>" +
       '<span>@' + U.escapeHtml(ctx.profile.username) + "</span></div></div>" +
-      '<button type="button" class="icon-btn" id="' + uidPrefix + '_collapse" aria-label="Close composer">' + U.ICONS.close + "</button>" +
+      '<button type="button" class="icon-btn icon-btn-sm" id="' + uidPrefix + '_collapse" aria-label="Close composer">' + U.ICONS.close + "</button>" +
       "</div>" +
-      '<div class="composer-mode-tabs" id="' + uidPrefix + '_tabs" role="tablist">' +
-      '<button type="button" class="composer-mode-tab active" data-cmode="text" role="tab">' + U.ICONS.edit + "<span>Text Post</span></button>" +
-      '<button type="button" class="composer-mode-tab" data-cmode="embed" role="tab">' + U.ICONS.video + "<span>Embed Video / Post</span></button>" +
+      '<div class="composer-mode-tabs composer-mode-tabs-compact" id="' + uidPrefix + '_tabs" role="tablist">' +
+      '<button type="button" class="composer-mode-tab active" data-cmode="text" role="tab">' + U.ICONS.edit + "<span>Text</span></button>" +
+      '<button type="button" class="composer-mode-tab" data-cmode="image" role="tab">' + U.ICONS.image + "<span>Image URL</span></button>" +
+      '<button type="button" class="composer-mode-tab" data-cmode="embed" role="tab">' + U.ICONS.video + "<span>Embed</span></button>" +
       "</div>" +
-      '<textarea id="' + uidPrefix + '_input" class="composer-textarea" maxlength="' + U.LIMITS.POST_TEXT_MAX + '" placeholder="What\'s on your mind, ' + U.escapeHtml(firstName) + '? Type @ to mention or #hashtag..."></textarea>' +
+      '<textarea id="' + uidPrefix + '_input" class="composer-textarea composer-textarea-compact" rows="2" maxlength="' + U.LIMITS.POST_TEXT_MAX + '" placeholder="What\'s on your mind, ' + U.escapeHtml(firstName) + '? (@mention, #hashtag)"></textarea>' +
+
+      // Direct Image URL Panel
+      '<div id="' + uidPrefix + '_image_box" class="composer-embed-box composer-image-box hidden">' +
+      '<label class="form-label" for="' + uidPrefix + '_image_input" style="font-size:12px;margin-bottom:2px;">Direct Image URL (.png, .jpg, .gif, .webp)</label>' +
+      '<input id="' + uidPrefix + '_image_input" class="form-input composer-url-input" type="url" maxlength="2000" placeholder="https://example.com/photo.jpg" />' +
+      '<div id="' + uidPrefix + '_image_status" class="composer-embed-status text-muted">Paste a direct image link ending in .png, .jpg, .jpeg, .gif, or .webp.</div>' +
+      '<div id="' + uidPrefix + '_image_preview" class="composer-image-preview hidden"></div>' +
+      "</div>" +
+
+      // Embed Video / Facebook Post Panel
       '<div id="' + uidPrefix + '_embed_box" class="composer-embed-box hidden">' +
-      '<label class="form-label" for="' + uidPrefix + '_embed_input" style="font-size:12.5px;margin-bottom:4px;">Paste Facebook Post/Video or YouTube embed &lt;iframe&gt; code or link</label>' +
+      '<label class="form-label" for="' + uidPrefix + '_embed_input" style="font-size:12px;margin-bottom:2px;">Paste Facebook Post/Video or YouTube embed &lt;iframe&gt; or link</label>' +
       '<textarea id="' + uidPrefix + '_embed_input" class="form-textarea font-mono" rows="2" placeholder=\'<iframe src="https://www.facebook.com/plugins/video.php?..."></iframe> or link\'></textarea>' +
       '<div id="' + uidPrefix + '_embed_status" class="composer-embed-status text-muted">Supports Facebook Posts, Videos &amp; Reels, YouTube &amp; Vimeo.</div>' +
       '<div id="' + uidPrefix + '_aspect_bar" class="embed-aspect-bar hidden">' +
-      '<span class="embed-aspect-label">Video Size:</span>' +
+      '<span class="embed-aspect-label">Size:</span>' +
       '<button type="button" class="embed-aspect-btn active" data-aspect-pick="auto">Auto</button>' +
-      '<button type="button" class="embed-aspect-btn" data-aspect-pick="16:9">Horizontal (16:9)</button>' +
-      '<button type="button" class="embed-aspect-btn" data-aspect-pick="1:1">Square (1:1)</button>' +
-      '<button type="button" class="embed-aspect-btn" data-aspect-pick="9:16">Vertical (9:16)</button>' +
+      '<button type="button" class="embed-aspect-btn" data-aspect-pick="16:9">16:9</button>' +
+      '<button type="button" class="embed-aspect-btn" data-aspect-pick="1:1">1:1</button>' +
+      '<button type="button" class="embed-aspect-btn" data-aspect-pick="9:16">9:16</button>' +
       "</div>" +
       '<div id="' + uidPrefix + '_embed_preview"></div>' +
       "</div>" +
@@ -1556,6 +1798,10 @@
     var cancelBtn = document.getElementById(uidPrefix + "_cancel");
     var tabsEl = document.getElementById(uidPrefix + "_tabs");
     var inputEl = document.getElementById(uidPrefix + "_input");
+    var imageBox = document.getElementById(uidPrefix + "_image_box");
+    var imageInput = document.getElementById(uidPrefix + "_image_input");
+    var imageStatus = document.getElementById(uidPrefix + "_image_status");
+    var imagePreviewEl = document.getElementById(uidPrefix + "_image_preview");
     var embedBox = document.getElementById(uidPrefix + "_embed_box");
     var embedInput = document.getElementById(uidPrefix + "_embed_input");
     var embedStatus = document.getElementById(uidPrefix + "_embed_status");
@@ -1569,12 +1815,12 @@
     var lastPreviewUrl = "";
     var previewTimer = null;
 
-    function expandComposer(focusEmbed) {
+    function expandComposer(mode) {
       isExpanded = true;
       collapsedBar.classList.add("hidden");
       expandedBox.classList.remove("hidden");
-      if (focusEmbed) {
-        setComposerMode("embed");
+      if (mode === "embed" || mode === "image") {
+        setComposerMode(mode);
       } else {
         inputEl.focus();
       }
@@ -1590,13 +1836,15 @@
       var hasText = inputEl.value.trim().length > 0;
       if (composerMode === "embed") {
         submitBtn.disabled = !Boolean(U.parseSafeEmbedInput(embedInput.value));
+      } else if (composerMode === "image") {
+        submitBtn.disabled = !Boolean(U.parseSafeImageUrl(imageInput.value));
       } else {
         submitBtn.disabled = !hasText;
       }
     }
 
     function updateComposerPreview() {
-      if (composerMode === "embed") {
+      if (composerMode !== "text") {
         livePreviewEl.innerHTML = "";
         return;
       }
@@ -1612,19 +1860,63 @@
       U.hydrateLinkPreviews(livePreviewEl);
     }
 
+    function updateImagePreview() {
+      var raw = imageInput.value.trim();
+      if (!raw) {
+        imageStatus.textContent = "Paste a direct image link ending in .png, .jpg, .jpeg, .gif, or .webp.";
+        imageStatus.className = "composer-embed-status text-muted";
+        imagePreviewEl.innerHTML = "";
+        imagePreviewEl.classList.add("hidden");
+        updateSubmitState();
+        return;
+      }
+      var parsed = U.parseSafeImageUrl(raw);
+      if (!parsed) {
+        imageStatus.textContent = "Please paste a valid direct image URL (e.g. https://site.com/photo.png or .jpg / .gif).";
+        imageStatus.className = "composer-embed-status err";
+        imagePreviewEl.innerHTML = "";
+        imagePreviewEl.classList.add("hidden");
+        updateSubmitState();
+        return;
+      }
+      imageStatus.textContent = "Loading image preview (" + parsed.ext.toUpperCase() + ")...";
+      imageStatus.className = "composer-embed-status text-muted";
+      imagePreviewEl.classList.remove("hidden");
+      imagePreviewEl.innerHTML =
+        '<img src="' + U.escapeHtml(parsed.url) + '" alt="Image preview" referrerpolicy="no-referrer" />';
+      var imgNode = imagePreviewEl.querySelector("img");
+      if (imgNode) {
+        imgNode.onload = function () {
+          imageStatus.textContent = "Valid image ready to post!";
+          imageStatus.className = "composer-embed-status ok";
+        };
+        imgNode.onerror = function () {
+          imageStatus.textContent = "Could not load this image URL. Check that it is a public direct image link.";
+          imageStatus.className = "composer-embed-status err";
+          imagePreviewEl.innerHTML = "";
+          imagePreviewEl.classList.add("hidden");
+        };
+      }
+      updateSubmitState();
+    }
+
     function setComposerMode(mode) {
-      composerMode = mode === "embed" ? "embed" : "text";
+      composerMode = mode === "embed" ? "embed" : mode === "image" ? "image" : "text";
       tabsEl.querySelectorAll(".composer-mode-tab").forEach(function (t) {
         t.classList.toggle("active", t.dataset.cmode === composerMode);
       });
       embedBox.classList.toggle("hidden", composerMode !== "embed");
+      imageBox.classList.toggle("hidden", composerMode !== "image");
       inputEl.placeholder =
-        composerMode === "embed"
+        composerMode === "embed" || composerMode === "image"
           ? "Add an optional caption, @mentions, or #hashtags..."
-          : "What's on your mind, " + firstName + "? Type @ to mention or #hashtag...";
+          : "What's on your mind, " + firstName + "? (@mention, #hashtag)";
       if (composerMode === "embed") {
         livePreviewEl.innerHTML = "";
         embedInput.focus();
+      } else if (composerMode === "image") {
+        livePreviewEl.innerHTML = "";
+        imageInput.focus();
       } else {
         updateComposerPreview();
       }
@@ -1671,7 +1963,7 @@
     }
 
     triggerBtn.addEventListener("click", function () {
-      expandComposer(false);
+      expandComposer("text");
     });
     collapseBtn.addEventListener("click", collapseComposer);
     cancelBtn.addEventListener("click", collapseComposer);
@@ -1693,6 +1985,8 @@
         updateEmbedPreview();
       });
     }
+
+    imageInput.addEventListener("input", updateImagePreview);
 
     embedInput.addEventListener("input", function () {
       selectedEmbedAspect = "auto";
@@ -1718,10 +2012,16 @@
       try {
         await createPost(ctx.profile, inputEl.value, {
           postType: composerMode,
+          imageUrl: composerMode === "image" ? imageInput.value : "",
           embedRaw: composerMode === "embed" ? embedInput.value : "",
           embedAspectOverride: composerMode === "embed" && selectedEmbedAspect !== "auto" ? selectedEmbedAspect : "",
         });
         inputEl.value = "";
+        imageInput.value = "";
+        imagePreviewEl.innerHTML = "";
+        imagePreviewEl.classList.add("hidden");
+        imageStatus.textContent = "Paste a direct image link ending in .png, .jpg, .jpeg, .gif, or .webp.";
+        imageStatus.className = "composer-embed-status text-muted";
         embedInput.value = "";
         selectedEmbedAspect = "auto";
         if (embedAspectBar) {
@@ -1748,7 +2048,7 @@
 
     return {
       expandWithText: function (text) {
-        expandComposer(false);
+        expandComposer("text");
         setComposerMode("text");
         inputEl.value = text || "";
         inputEl.dispatchEvent(new Event("input"));
@@ -1784,7 +2084,7 @@
       '<div id="feed-announcements-slot" class="feed-announcements-slot"></div>' +
       '<div class="feed-filter-bar">' +
       '<div class="filter-group" id="feed-filter-group">' +
-      '<button type="button" class="filter-btn active" data-filter="for_you">For You</button>' +
+      '<button type="button" class="filter-btn active" data-filter="for_you">Latest</button>' +
       '<button type="button" class="filter-btn" data-filter="network">Friends &amp; Following</button>' +
       "</div></div>" +
       '<div id="feed-posts-container" class="feed-posts-stack">' +

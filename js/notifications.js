@@ -12,7 +12,8 @@
   function iconForType(type) {
     switch (type) {
       case "like": return U.ICONS.heart;
-      case "comment": return U.ICONS.comment;
+      case "comment":
+      case "comment_reply": return U.ICONS.comment;
       case "mention": return U.ICONS.hash;
       case "tag": return U.ICONS.tag;
       case "friend_request":
@@ -38,6 +39,7 @@
       case "follow": return "#profile?uid=" + encodeURIComponent(item.senderId);
       case "like":
       case "comment":
+      case "comment_reply":
       case "mention":
       case "tag":
         return item.referenceId ? "#feed?post=" + encodeURIComponent(item.referenceId) : "#feed";

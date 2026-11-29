@@ -99,14 +99,30 @@ service cloud.firestore {
         && (!('isVerified' in data) || data.isVerified is bool)
         && (data.visibility == 'public' || data.visibility == 'friends')
         && (data.friendRequestPref == 'everyone' || data.friendRequestPref == 'none')
-        && data.followersCount is int && data.followersCount >= 0
-        && data.followingCount is int && data.followingCount >= 0
-        && data.friendsCount is int && data.friendsCount >= 0
-        && data.postsCount is int && data.postsCount >= 0
+        && data.followersCount is number && data.followersCount >= 0
+        && data.followingCount is number && data.followingCount >= 0
+        && data.friendsCount is number && data.friendsCount >= 0
+        && data.postsCount is number && data.postsCount >= 0
         && data.isSuspended is bool
         && (!('role' in data) || data.role in ['member', 'admin'])
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidEditableUserFields(data) {
+      return (!('name' in data) || (data.name is string && data.name.size() >= 1 && data.name.size() <= 80))
+        && (!('username' in data) || isValidUsername(data.username))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 280))
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 160000))
+        && (!('avatarColor' in data) || (data.avatarColor is string && data.avatarColor.size() >= 1 && data.avatarColor.size() <= 32))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 80))
+        && (!('jobTitle' in data) || (data.jobTitle is string && data.jobTitle.size() <= 80))
+        && (!('workplace' in data) || (data.workplace is string && data.workplace.size() <= 100))
+        && (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 20))
+        && (!('socialLinks' in data) || (data.socialLinks is list && data.socialLinks.size() <= 10))
+        && (!('coverPhotoUrl' in data) || (data.coverPhotoUrl is string && data.coverPhotoUrl.size() <= 350000))
+        && (!('visibility' in data) || (data.visibility == 'public' || data.visibility == 'friends'))
+        && (!('friendRequestPref' in data) || (data.friendRequestPref == 'everyone' || data.friendRequestPref == 'none'));
     }
 
     function isValidUserPrivateAccount(data, uid) {
@@ -134,7 +150,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'postId', 'authorId', 'authorName', 'authorUsername',
           'authorAvatarUrl', 'authorAvatarColor', 'authorRole', 'text', 'visibility',
-          'postType', 'embedProvider', 'embedUrl', 'embedAspect',
+          'postType', 'imageUrl', 'embedProvider', 'embedUrl', 'embedAspect',
           'taggedUsers', 'hashtags', 'mentions',
           'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
         ])
@@ -148,9 +164,11 @@ service cloud.firestore {
         && data.text is string && data.text.size() <= 2000
         && (
           data.text.size() >= 1 ||
-          ('postType' in data && data.postType == 'embed' && 'embedUrl' in data && data.embedUrl is string && data.embedUrl.size() >= 10)
+          ('postType' in data && data.postType == 'embed' && 'embedUrl' in data && data.embedUrl is string && data.embedUrl.size() >= 10) ||
+          ('postType' in data && data.postType == 'image' && 'imageUrl' in data && data.imageUrl is string && data.imageUrl.size() >= 10)
         )
-        && (!('postType' in data) || data.postType in ['text', 'embed'])
+        && (!('postType' in data) || data.postType in ['text', 'embed', 'image'])
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2000))
         && (!('embedProvider' in data) || data.embedProvider in ['', 'youtube', 'facebook', 'vimeo'])
         && (!('embedUrl' in data) || (data.embedUrl is string && data.embedUrl.size() <= 2000))
         && (!('embedAspect' in data) || data.embedAspect in ['16:9', '9:16', '4:3', '1:1'])
@@ -158,9 +176,9 @@ service cloud.firestore {
         && (!('hashtags' in data) || (data.hashtags is list && data.hashtags.size() <= 30))
         && (!('mentions' in data) || (data.mentions is list && data.mentions.size() <= 30))
         && data.visibility == 'public'
-        && data.likesCount is int && data.likesCount >= 0
-        && data.commentsCount is int && data.commentsCount >= 0
-        && (!('sharesCount' in data) || (data.sharesCount is int && data.sharesCount >= 0))
+        && data.likesCount is number && data.likesCount >= 0
+        && data.commentsCount is number && data.commentsCount >= 0
+        && (!('sharesCount' in data) || (data.sharesCount is number && data.sharesCount >= 0))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -173,6 +191,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'commentId', 'postId', 'authorId', 'authorName', 'authorUsername',
           'authorAvatarUrl', 'authorAvatarColor', 'authorRole', 'text',
+          'parentCommentId', 'replyToAuthorId', 'replyToAuthorName', 'replyToAuthorUsername',
           'mentions', 'visibility', 'createdAt'
         ])
         && isValidId(data.commentId) && data.commentId == commentId
@@ -183,6 +202,10 @@ service cloud.firestore {
         && data.authorAvatarUrl is string && data.authorAvatarUrl.size() <= 160000
         && data.authorAvatarColor is string && data.authorAvatarColor.size() >= 1 && data.authorAvatarColor.size() <= 32
         && (!('authorRole' in data) || data.authorRole in ['member', 'admin'])
+        && (!('parentCommentId' in data) || (data.parentCommentId is string && data.parentCommentId.size() <= 128))
+        && (!('replyToAuthorId' in data) || (data.replyToAuthorId is string && data.replyToAuthorId.size() <= 128))
+        && (!('replyToAuthorName' in data) || (data.replyToAuthorName is string && data.replyToAuthorName.size() <= 80))
+        && (!('replyToAuthorUsername' in data) || (data.replyToAuthorUsername is string && data.replyToAuthorUsername.size() <= 30))
         && (!('mentions' in data) || (data.mentions is list && data.mentions.size() <= 20))
         && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
         && data.visibility == 'public'
@@ -358,7 +381,7 @@ service cloud.firestore {
         && data.senderId != data.recipientId
         && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
         && isValidUsername(data.senderUsername)
-        && data.type in ['friend_request', 'friend_accepted', 'like', 'comment', 'message', 'follow', 'mention', 'tag', 'vip_verified']
+        && data.type in ['friend_request', 'friend_accepted', 'like', 'comment', 'comment_reply', 'message', 'follow', 'mention', 'tag', 'vip_verified']
         && data.referenceId is string && data.referenceId.size() <= 128
         && data.message is string && data.message.size() >= 1 && data.message.size() <= 240
         && data.isRead is bool
@@ -626,9 +649,9 @@ service cloud.firestore {
           ) ||
           (
             isOwner(uid)
-            && isValidUserProfile(incoming(), uid)
-            && existing().isSuspended == false
-            && incoming().isSuspended == existing().isSuspended
+            && isValidEditableUserFields(incoming())
+            && (!('isSuspended' in existing()) || existing().isSuspended == false)
+            && (!('isSuspended' in incoming()) || !('isSuspended' in existing()) || incoming().isSuspended == existing().isSuspended)
             && (
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'name', 'username', 'bio', 'avatarUrl', 'avatarColor',
@@ -645,11 +668,14 @@ service cloud.firestore {
               )
             )
             && incoming().updatedAt == request.time
-            && getAfter(/databases/$(database)/documents/usernames/$(incoming().username)).data.uid == uid
+            && (
+              ('username' in existing() && incoming().username == existing().username) ||
+              getAfter(/databases/$(database)/documents/usernames/$(incoming().username)).data.uid == uid
+            )
           ) ||
           (
             isAdmin()
-            && isValidUserProfile(incoming(), uid)
+            && isValidEditableUserFields(incoming())
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'username', 'bio', 'avatarUrl', 'avatarColor',
               'location', 'jobTitle', 'workplace', 'birthDate', 'socialLinks',
@@ -731,7 +757,7 @@ service cloud.firestore {
         && isValidId(postId)
         && incoming().postId == existing().postId
         && incoming().authorId == existing().authorId
-        && incoming().createdAt == existing().createdAt
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
         && (
           (
             existing().authorId == request.auth.uid
@@ -741,7 +767,7 @@ service cloud.firestore {
           ) ||
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['likesCount'])
-            && incoming().likesCount is int && incoming().likesCount >= 0
+            && incoming().likesCount is number && incoming().likesCount >= 0
             && (
               (
                 incoming().likesCount == (('likesCount' in existing() ? existing().likesCount : 0) + 1)
@@ -755,7 +781,7 @@ service cloud.firestore {
           ) ||
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount'])
-            && incoming().commentsCount is int && incoming().commentsCount >= 0
+            && incoming().commentsCount is number && incoming().commentsCount >= 0
             && (
               incoming().commentsCount == (('commentsCount' in existing() ? existing().commentsCount : 0) + 1) ||
               (('commentsCount' in existing() ? existing().commentsCount : 0) > 0 && incoming().commentsCount == existing().commentsCount - 1)
@@ -763,7 +789,7 @@ service cloud.firestore {
           ) ||
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['sharesCount'])
-            && incoming().sharesCount is int && incoming().sharesCount >= 0
+            && incoming().sharesCount is number && incoming().sharesCount >= 0
             && incoming().sharesCount == (('sharesCount' in existing() ? existing().sharesCount : 0) + 1)
           ) ||
           (isAdmin() && isValidPost(incoming(), postId))

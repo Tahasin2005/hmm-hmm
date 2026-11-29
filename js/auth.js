@@ -302,12 +302,15 @@
 
     if (params.coverPhotoUrl !== undefined) {
       var rawCover = String(params.coverPhotoUrl || "").trim();
-      if (rawCover) {
-        var coverErr = U.validateOptionalUrl(rawCover);
-        if (coverErr) throw new Error("Invalid cover photo.");
-        if (rawCover.length > 350000) throw new Error("Cover photo is too large. Please choose a smaller image.");
+      var prevCover = String(currentProfile.coverPhotoUrl || "").trim();
+      if (rawCover !== prevCover) {
+        if (rawCover) {
+          var coverErr = U.validateOptionalUrl(rawCover);
+          if (coverErr) throw new Error("Invalid cover photo.");
+          if (rawCover.length > 350000) throw new Error("Cover photo is too large. Please choose a smaller image.");
+        }
+        updatePayload.coverPhotoUrl = rawCover;
       }
-      updatePayload.coverPhotoUrl = rawCover;
     }
 
     batch.update(HMM.db.collection("users").doc(uid), updatePayload);

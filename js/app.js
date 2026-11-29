@@ -439,7 +439,11 @@
       })
       .join("");
 
+    var bottomNavIds = { feed: true, explore: true, friends: true, messages: true, profile: true };
     var drawerNavHtml = navItems
+      .filter(function (item) {
+        return !bottomNavIds[item.id];
+      })
       .map(function (item) {
         return (
           '<a href="' + item.href + '" class="nav-link" data-nav="' + item.id + '">' +

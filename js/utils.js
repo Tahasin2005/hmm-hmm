@@ -250,6 +250,52 @@
     return validateOptionalUrl(trimmed) === null ? trimmed : "";
   }
 
+  var DIRECT_IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp|svg|jfif)$/i;
+  var KNOWN_IMAGE_CDN_HOSTS = [
+    "images.unsplash.com",
+    "i.imgur.com",
+    "i.ibb.co",
+    "pbs.twimg.com",
+    "lh3.googleusercontent.com",
+    "res.cloudinary.com",
+    "media.giphy.com",
+    "media.tenor.com",
+    "images.pexels.com",
+    "firebasestorage.googleapis.com",
+  ];
+
+  function parseSafeImageUrl(raw) {
+    var trimmed = String(raw == null ? "" : raw).trim();
+    if (!trimmed || trimmed.length > 2000) return null;
+    if (/^(javascript|data|vbscript|file|blob):/i.test(trimmed)) return null;
+    if (!/^https?:\/\//i.test(trimmed)) {
+      if (/^[a-z0-9.-]+\.[a-z]{2,}\//i.test(trimmed)) {
+        trimmed = "https://" + trimmed;
+      } else {
+        return null;
+      }
+    }
+    try {
+      var parsed = new URL(trimmed);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+      var pathname = parsed.pathname || "";
+      var host = (parsed.hostname || "").toLowerCase();
+      var extMatch = pathname.match(DIRECT_IMAGE_EXT_RE);
+      var isKnownCdn = KNOWN_IMAGE_CDN_HOSTS.some(function (h) {
+        return host === h || host.endsWith("." + h);
+      });
+      var hasFormatParam = /[?&](fm|format)=(png|jpe?g|gif|webp|avif)/i.test(parsed.search || "");
+      if (!extMatch && !isKnownCdn && !hasFormatParam) return null;
+      return {
+        url: parsed.href,
+        ext: extMatch ? extMatch[1].toLowerCase() : "image",
+        host: host,
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
   function pickAvatarColor(seed) {
     var s = String(seed || "klorix");
     var hash = 0;
@@ -2514,6 +2560,7 @@
     upload: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
     link: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
     plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    reply: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>',
     mail: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
     google: '<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/><path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>',
   };
@@ -2579,6 +2626,7 @@
     validateUsername: validateUsername,
     validateOptionalUrl: validateOptionalUrl,
     safeAvatarUrl: safeAvatarUrl,
+    parseSafeImageUrl: parseSafeImageUrl,
     pickAvatarColor: pickAvatarColor,
     getInitials: getInitials,
     renderAvatarHtml: renderAvatarHtml,
