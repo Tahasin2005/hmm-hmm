@@ -3,9 +3,50 @@
  * Zero Horizontal Overflow + Mobile Drawer + Admin Table-to-Card Transforms
  * ============================================================================ */
 
+/* Large & Ultra-Wide Desktops (>= 1440px) — Full-Screen Facebook-Style Proportions */
+@media (min-width: 1440px) {
+  .header-inner,
+  .impersonation-bar-inner {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+  .header-search {
+    max-width: 640px;
+  }
+  .app-shell {
+    grid-template-columns: 290px minmax(0, 1fr) 330px;
+    gap: 28px;
+    padding: 20px 28px 44px;
+  }
+  .app-shell.wide-layout {
+    grid-template-columns: 290px minmax(0, 1fr);
+  }
+  .chat-container {
+    grid-template-columns: 350px minmax(0, 1fr);
+  }
+}
+
+/* Compact Laptops (<= 1200px) */
+@media (max-width: 1200px) {
+  .header-inner,
+  .impersonation-bar-inner {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .app-shell {
+    grid-template-columns: 224px minmax(0, 1fr) 264px;
+    gap: 16px;
+    padding: 16px 16px 36px;
+  }
+  .app-shell.wide-layout {
+    grid-template-columns: 224px minmax(0, 1fr);
+  }
+}
+
 /* Large Tablets & Small Laptops (<= 1080px) */
 @media (max-width: 1080px) {
-  .app-shell {
+  .app-shell,
+  .app-shell.wide-layout {
     grid-template-columns: 220px minmax(0, 1fr);
   }
   .right-rail {
@@ -136,6 +177,10 @@
 
   .chat-back-btn {
     display: inline-flex;
+  }
+
+  .msg-delete-btn {
+    opacity: 0.78;
   }
 
   .toast-container {
@@ -345,9 +390,18 @@
     gap: 2px;
   }
 
+  .chat-main-actions {
+    gap: 5px;
+  }
+
   .chat-main-actions .btn {
-    padding: 0 9px;
+    padding: 0 8px;
     font-size: 12px;
+  }
+
+  #btn-chat-delete span,
+  #btn-chat-block-toggle span {
+    display: none;
   }
 
   .reaction-dock-item {

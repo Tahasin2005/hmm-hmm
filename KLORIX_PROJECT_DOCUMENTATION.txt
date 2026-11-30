@@ -1,0 +1,306 @@
+================================================================================
+KLORIX COMMUNITY — সম্পূর্ণ A-TO-Z প্রজেক্ট ডকুমেন্টেশন ও কনফিগারেশন গাইড
+================================================================================
+
+প্রজেক্টের নাম      : KLORIX (KLORIX Community)
+ট্যাগলাইন           : Connect. Share. Belong.
+লাইভ ওয়েবসাইট URL  : https://klorixcommunity.vercel.app
+প্রাইমারি অ্যাডমিন  : tahasinahammed58@gmail.com
+Firebase Project ID : hmm-e3899
+Firestore DB ID     : ai-studio-1db84c66-9714-4593-92c0-e74c85edc7e4
+Realtime DB URL     : https://hmm-e3899-default-rtdb.asia-southeast1.firebasedatabase.app
+হোস্টিং প্ল্যাটফর্ম  : Vercel Static Hosting (এছাড়া cPanel ও লোকাল ব্রাউজারেও চলে)
+
+
+================================================================================
+১. টেকনোলজি স্ট্যাক ও আর্কিটেকচার (কি কি ইউজ করা হয়েছে)
+================================================================================
+
+এই ওয়েবসাইটটি সম্পূর্ণ **Zero-Build Static SPA (Single Page Application)** হিসেবে বানানো হয়েছে, যাতে কোনো ভারী বিল্ড টুল বা ব্যাকএন্ড সার্ভার ছাড়াই দ্রুত Vercel, cPanel, বা লোকাল ব্রাউজারে রান করা যায়।
+
+- Frontend Core      : HTML5, CSS3 (Custom CSS Variables + Responsive Flexbox/Grid), Vanilla JavaScript (ES5/ES6 Classic Scripts, `window.HMM` namespace)
+- Backend-as-a-Service: Firebase Web SDK v11.6.1 (Compat CDN)
+    1. Firebase Authentication (Email/Password + Email Verification + Google Sign-In)
+    2. Cloud Firestore (Users, Posts, Comments, Replies, Reactions, Friends, Follows, Notifications, Blocks, Reports, Admin Config, Site Config, Announcements, Promos, Trash)
+    3. Firebase Realtime Database / RTDB (1-to-1 Chat, Group Chat, Live Online/Offline Presence, Unread Message Counts, Chat Blocks)
+- Routing            : Hash-based Client Router (`#feed`, `#explore`, `#friends`, `#messages`, `#notifications`, `#profile`, `#settings`, `#admin`) + Clean Username URL support (`https://klorixcommunity.vercel.app/username`)
+- Fonts              : Google Fonts — Bricolage Grotesque (Headings), Plus Jakarta Sans (Body), JetBrains Mono (Code/URLs)
+- Theme System       : Light Mode & Dark Mode (`localStorage` key: `hmm_theme` + `html.dark` class)
+- Image Handling     : Client-side HTML5 Canvas image compression (Avatar, 1200×450 16:6 Cover Photo, Branding Logo/Favicon, Announcements) + Direct Image URL Posts (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.bmp`, `.svg`)
+- SEO & Verification : OpenGraph Meta Tags, Twitter Cards, JSON-LD Schema.org, `robots.txt`, Google Search Console HTML verification (`googlec18b4a09197a7a63.html`)
+
+
+================================================================================
+২. সম্পূর্ণ ফাইল ও ফোল্ডার স্ট্রাকচার (কোন ফাইল কী কাজ করে)
+================================================================================
+
+[রুট ডিরেক্টরি — HTML ও কনফিগারেশন ফাইল]
+- index.html
+    মূল অ্যাপ এন্ট্রি পয়েন্ট। এখানে SEO মেটা ট্যাগ, গুগল ফন্ট, সব CSS ফাইল, লোডিং স্ক্রিন (সম্পূর্ণ KLORIX লোগোসহ), Firebase v11.6.1 CDN স্ক্রিপ্ট এবং সব `js/*.js` স্ক্রিপ্ট লোড করা আছে।
+- login.html, register.html, forgot-password.html, explore.html, friends.html,
+  messages.html, notifications.html, profile.html, settings.html, admin.html, 404.html
+    ক্লিন URL এবং ডিরেক্ট রুট হ্যান্ডলিংয়ের জন্য রিডাইরেক্ট/ফলব্যাক HTML ফাইল (যেমন `/username` ভিজিট করলে সরাসরি ওই ইউজারের প্রোফাইলে নিয়ে যায়)।
+- vercel.json
+    Vercel-এ Zero-Build স্ট্যাটিক ডিপ্লয়ের কনফিগারেশন (`buildCommand: ""`, `outputDirectory: "."`)।
+- .htaccess
+    cPanel / Apache হোস্টিংয়ে ক্লিন URL চালানোর কনফিগারেশন।
+- server.cjs & package.json
+    লোকাল ডেভেলপমেন্ট সার্ভার (Port 3000) এবং `npm run lint` (`node --check js/*.js`) চালানোর জন্য।
+- robots.txt
+    সার্চ ইঞ্জিন ক্রলার গাইড (`/admin/`, `/settings/`, `/messages/`, `/login/`, `/api/` disallow; `/`, `/posts/`, `/profile/` allow)।
+- googlec18b4a09197a7a63.html
+    Google Search Console সাইট ভেরিফিকেশন ফাইল।
+- metadata.json
+    অ্যাপের নাম ও ডেসক্রিপশন মেটাডাটা।
+
+[js/ ফোল্ডার — সব জাভাস্ক্রিপ্ট মডিউল (লোড হওয়ার ক্রম অনুসারে)]
+1. js/firebase.js
+    Firebase App, Auth (LOCAL persistence), Named Cloud Firestore Database (`ai-studio-1db84c66-9714-4593-92c0-e74c85edc7e4`), এবং Realtime Database (`asia-southeast1`) ইনিশিয়ালাইজ করে এবং `window.HMM` অবজেক্টে এক্সপোর্ট করে।
+2. js/utils.js
+    সমস্ত শেয়ার্ড ইউটিলিটি ও ইঞ্জিন:
+    - ইনপুট স্যানিটাইজেশন, HTML এস্কেপ, ইউজারনেম ভ্যালিডেশন (`^[a-z0-9_]{3,20}$`)
+    - ৭টি Facebook-style রিঅ্যাকশন (`like`, `love`, `care`, `haha`, `wow`, `sad`, `angry`)
+    - ৬টি সোশ্যাল মিডিয়া প্ল্যাটফর্ম রেজিস্ট্রি (Facebook, Instagram, TikTok, YouTube, Blogger, Twitter/X)
+    - `parseSafeImageUrl()` — ডিরেক্ট ইমেজ URL ভ্যালিডেটর (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.bmp`, `.svg`)
+    - `parseSafeEmbedInput()` ও `renderEmbedPlayerHtml()` — নিরাপদ YouTube, Facebook Post/Video/Reel, Vimeo এমবেড ইঞ্জিন (অটো ও ম্যানুয়াল `16:9`, `1:1`, `9:16` রেশিও)
+    - `@mentions` অটোকমপ্লিট ও `#hashtags` লিঙ্কিফায়ার
+    - ইমেজ কম্প্রেসর (`compressImageFileToDataUrl`, `compressCoverPhotoToDataUrl` — ফিক্সড 1200×450 16:6 রেশিও)
+    - Official Admin ও Blue Verified VIP ব্যাজ হেল্পার
+    - টু-ওয়ে ব্লক সিস্টেম (`HMM.blocks`), অ্যানাউন্সমেন্ট (`HMM.announcements`), ফিড প্রোমো (`HMM.promos`), ডায়নামিক সাইট কনফিগ (`HMM.siteConfig`)
+    - নোটিফিকেশন ক্রিয়েটর ও `seen` ট্র্যাকার, লাইটবক্স, মডাল, টোস্ট, SVG আইকন লাইব্রেরি, এবং থিম টগল।
+3. js/auth.js
+    লগইন, রেজিস্ট্রেশন, ইমেইল ভেরিফিকেশন ফ্লো, Google Sign-In, পাসওয়ার্ড রিসেট, নতুন ইউজার প্রোফাইল ও `@username` রিজার্ভেশন তৈরি, `updateUserProfile()`, `updateUserCoverPhoto()`, `updateUserAvatarUrl()`, এবং `setUserVerified()`।
+4. js/friends.js
+    ফ্রেন্ড রিকোয়েস্ট পাঠানো, এক্সেপ্ট করা, রিজেক্ট/ক্যানসেল করা, আনফ্রেন্ড করা, ফলো/আনফলো করা, মিউচুয়াল ফ্রেন্ডস ও রিয়েল-টাইম সোশ্যাল স্টেট সাবস্ক্রিপশন (`#friends`)।
+5. js/feed.js
+    হোম ফিড (`#feed`) ও পোস্ট সিস্টেম:
+    - কম্প্যাক্ট ক্লিক-টু-এক্সপ্যান্ড পোস্ট কম্পোজার ৩টি মোডসহ: `Text`, `Image URL`, `Embed`
+    - রিসেন্ট পোস্ট সবার উপরে দেখানোর জন্য ক্রনোলজিক্যাল অর্ডার (`orderBy("createdAt", "desc")`)
+    - বড় পোস্টের জন্য `See more` / `See less` টগল
+    - পোস্টে ৭টি রিঅ্যাকশন, রিঅ্যাক্টর লিস্ট মডাল, পোস্ট এডিট/ডিলিট/রিপোর্ট/শেয়ার
+    - থ্রেডেড কমেন্ট রিপ্লাই সিস্টেম (`parentCommentId`) ও কমেন্ট/রিপ্লাই-এ ৭টি রিঅ্যাকশন
+    - গ্লোবাল অ্যানাউন্সমেন্ট ও ইন-ফিড প্রোমো কার্ড রেন্ডারিং।
+6. js/profile.js
+    Facebook-স্টাইল প্রোফাইল পেজ (`#profile` ও `#profile?uid=...`):
+    - VIP/Admin-এর জন্য 1200×450 কভার ফটো আপলোড ও ভিউ
+    - অ্যাভাটার আপলোড, নাম, `@username`, Blue Verification ব্যাজ, বায়ো, জব/পদবি (`jobTitle`), কর্মস্থল (`workplace`), জন্মতারিখ (`birthDate`), লোকেশন, সোশ্যাল মিডিয়া লিংকস
+    - Edit Profile মডাল, প্রোফাইল লিংক কপি ও শেয়ার, এবং ইউজারের সব পোস্টের তালিকা।
+7. js/search.js
+    এক্সপ্লোর ও গ্লোবাল সার্চ (`#explore`) — মানুষ খোঁজা, `@username` ও `#hashtag` ফিল্টারিং।
+8. js/chat.js
+    Firebase Realtime Database চালিত রিয়েল-টাইম মেসেঞ্জার (`#messages`) — ১-টু-১ চ্যাট, গ্রুপ চ্যাট তৈরি/এডিট, লাইভ অনলাইন/অফলাইন স্ট্যাটাস, আনরিড ব্যাজ, রিড রিসিপ্ট।
+9. js/notifications.js
+    Facebook-স্টাইল নোটিফিকেশন (`#notifications`) — পেজে ঢোকার সাথে সাথেই হেডার ব্যাজ ক্লিয়ার (`isSeen`), আর লিস্টের ভেতরে ক্লিক করা (`isRead: true`) ও না করা (`isRead: false`) নোটিফিকেশন আলাদা স্টাইলে দেখায়।
+10. js/settings.js
+    অ্যাকাউন্ট সেটিংস (`#settings`) — লাইট/ডার্ক থিম, প্রাইভেসি (`public` / `friends`), ফ্রেন্ড রিকোয়েস্ট সেটিংস, ব্লকড ইউজার ম্যানেজমেন্ট, পাসওয়ার্ড ও অ্যাকাউন্ট কন্ট্রোল।
+11. js/admin.js
+    অ্যাডমিন কনসোল (`#admin` — শুধুমাত্র অ্যাডমিনদের জন্য):
+    - ড্যাশবোর্ড KPI স্ট্যাটস
+    - ইউজার ম্যানেজমেন্ট: Blue Verification (VIP) অন/অফ টগল, Suspend/Unsuspend, Impersonate (অন্য ইউজারের ভিউ দেখা)
+    - Global Announcements তৈরি/এডিট/ডিলিট
+    - In-Feed Promos / Ads তৈরি/এডিট/ডিলিট
+    - Dynamic Site Branding & SEO (Logo, Favicon, Site Name, Tagline, Meta Description/Keywords)
+    - User Reports ও AI Moderation Trash Bin (রিস্টোর বা পার্মানেন্ট ডিলিট)।
+12. js/app.js
+    অ্যাপের মেইন শেল ও রাউটার — Facebook-স্টাইল ডেস্কটপ ও মোবাইল হেডার, মোবাইল বটম নেভিগেশন বার (`Feed`, `Explore`, `Friends`, `Chat`, `Profile`), ডুপ্লিকেটমুক্ত মোবাইল হ্যামবার্গার ড্রয়ার (`Notifications`, `Settings`, `Admin Console`, `Sign out`), রাইট রেল সাজেস্টেড ইউজার্স, এবং রিয়েল-টাইম আনরিড ব্যাজ সিঙ্ক।
+
+[css/ ফোল্ডার — স্টাইলশিট]
+- css/style.css      : গ্লোবাল ডিজাইন টোকেন (Light/Dark কালার, ফন্ট, বাটন, কার্ড, মডাল, টোস্ট, হেডার, সাইডবার, বটম ন্যাভ, ড্রয়ার, ভেরিফায়েড ব্যাজ)
+- css/auth.css       : লগইন, রেজিস্টার ও ফরগট পাসওয়ার্ড পেজের স্টাইল
+- css/feed.css       : কম্প্যাক্ট ৩-ট্যাব কম্পোজার, পোস্ট কার্ড, ইমেজ/এমবেড কার্ড, See more, ৭-রিঅ্যাকশন ডক, থ্রেডেড কমেন্ট ও রিপ্লাই স্টাইল
+- css/profile.css    : Facebook-স্টাইল প্রোফাইল কভার (16:6), অ্যাভাটার, ইন্ট্রো কার্ড, সোশ্যাল লিংক চিপস ও এডিট মডাল স্টাইল
+- css/chat.css       : রিয়েল-টাইম মেসেঞ্জার ও গ্রুপ চ্যাট লেআউট
+- css/responsive.css : ট্যাবলেট (`<=1080px`, `<=820px`) ও স্মার্টফোন (`<=640px`, `<=480px`) এজ-টু-এজ মোবাইল রেসপনসিভ স্টাইল
+
+[firebase/ ফোল্ডার — ডাটাবেস রুলস ও ইনডেক্স]
+- firebase/firestore.rules      : Cloud Firestore-এর সম্পূর্ণ সিকিউরিটি ও স্কিমা ভ্যালিডেশন রুলস
+- firebase/database.rules.json  : Firebase Realtime Database-এর চ্যাট ও প্রেজেন্স রুলস
+- firebase/firestore.indexes.json: Firestore ইনডেক্স কনফিগারেশন
+
+[assets/ ফোল্ডার]
+- assets/icons/logo.svg, assets/icons/favicon.svg, assets/images/og-banner.png
+
+
+================================================================================
+৩. FIREBASE ডাটাবেস কনফিগারেশন (A-TO-Z স্ট্রাকচার)
+================================================================================
+
+[ক] Firebase Services যা চালু করা হয়েছে:
+1. Authentication:
+   - Email/Password (ইমেইল ভেরিফিকেশন বাধ্যতামূলক)
+   - Google Sign-In Provider
+   - Authorized Domains-এ `klorixcommunity.vercel.app` যুক্ত থাকতে হবে।
+
+2. Cloud Firestore Database:
+   - Database ID: `ai-studio-1db84c66-9714-4593-92c0-e74c85edc7e4`
+   - নিচে সব Collection ও তাদের ফিল্ডগুলোর বিবরণ দেওয়া হলো:
+
+   (1) users/{uid}
+       পাবলিক প্রোফাইল ডকুমেন্ট (কোনো ব্যক্তিগত ইমেইল এখানে রাখা হয়নি — PII আইসোলেটেড)।
+       ফিল্ড: uid, name, username, bio, avatarUrl, avatarColor, coverPhotoUrl (VIP/Admin),
+       location, jobTitle, workplace, birthDate, socialLinks ([{platform, url}]),
+       isVerified (bool — VIP ব্লু টিক), role ('member' | 'admin'), visibility ('public' | 'friends'),
+       friendRequestPref ('everyone' | 'none'), followersCount, followingCount, friendsCount,
+       postsCount, isSuspended, createdAt, updatedAt.
+
+   (2) users/{uid}/private/account
+       ব্যক্তিগত অ্যাকাউন্ট তথ্য (শুধুমাত্র ইউজার নিজে ও অ্যাডমিন পড়তে পারবে)।
+       ফিল্ড: uid, email, updatedAt.
+
+   (3) usernames/{username}
+       ইউনিক `@username` রিজার্ভেশন টেবিল (যাতে একই ইউজারনেম দুজন নিতে না পারে)।
+       ফিল্ড: uid, username, createdAt.
+
+   (4) posts/{postId}
+       কমিউনিটির সব পোস্ট।
+       ফিল্ড: postId, authorId, authorName, authorUsername, authorAvatarUrl, authorAvatarColor,
+       authorRole, postType ('text' | 'image' | 'embed'), text, imageUrl (image পোস্টের জন্য),
+       embedProvider ('youtube' | 'facebook' | 'vimeo' | ''), embedUrl, embedAspect ('16:9'|'9:16'|'4:3'|'1:1'),
+       taggedUsers, hashtags, mentions, visibility ('public'), likesCount, commentsCount,
+       sharesCount, createdAt, updatedAt.
+
+   (5) comments/{commentId}
+       পোস্টের কমেন্ট ও থ্রেডেড রিপ্লাই।
+       ফিল্ড: commentId, postId, authorId, authorName, authorUsername, authorAvatarUrl,
+       authorAvatarColor, authorRole, text, mentions, visibility ('public'), createdAt,
+       এবং রিপ্লাই হলে অতিরিক্ত: parentCommentId, replyToAuthorId, replyToAuthorName, replyToAuthorUsername.
+
+   (6) likes/{postId}_{userId}
+       পোস্টের ৭ ধরনের রিঅ্যাকশন।
+       ফিল্ড: likeId, postId, userId, reactionType ('like'|'love'|'care'|'haha'|'wow'|'sad'|'angry'),
+       userName, userUsername, userAvatarUrl, userAvatarColor, userRole, createdAt, updatedAt.
+
+   (7) commentReactions/{commentId}_{userId}
+       কমেন্ট ও রিপ্লাইয়ের ৭ ধরনের রিঅ্যাকশন।
+       ফিল্ড: reactionId, commentId, postId, userId, reactionType, userName, userUsername,
+       userAvatarUrl, userAvatarColor, userRole, createdAt, updatedAt.
+
+   (8) friendRequests/{senderId}_{receiverId}
+       ফ্রেন্ড রিকোয়েস্ট রেকর্ড।
+       ফিল্ড: requestId, senderId, receiverId, status ('pending'|'accepted'|'rejected'|'cancelled'),
+       createdAt, updatedAt.
+
+   (9) friendships/{sortedUid1}_{sortedUid2}
+       কনফার্ম হওয়া ফ্রেন্ডশিপ।
+       ফিল্ড: friendshipId, user1Id, user2Id, participants ([uid1, uid2]), createdAt.
+
+   (10) follows/{followerId}_{followingId}
+        ফলোয়ার/ফলোয়িং রিলেশন।
+        ফিল্ড: followId, followerId, followingId, createdAt.
+
+   (11) notifications/{notificationId}
+        ইউজার নোটিফিকেশন।
+        ফিল্ড: notificationId, recipientId, senderId, senderName, senderUsername,
+        type ('friend_request'|'friend_accepted'|'like'|'comment'|'comment_reply'|'message'|'follow'|'mention'|'tag'|'vip_verified'),
+        referenceId, message, isRead (ক্লিক করেছে কিনা), isSeen (নোটিফিকেশন পেজ খুলেছে কিনা), createdAt.
+
+   (12) blocks/{blockerId}_{blockedId}
+        টু-ওয়ে ইউজার ব্লক।
+        ফিল্ড: blockId, blockerId, blockedId, blockedName, blockedUsername, blockedAvatarUrl, blockedAvatarColor, createdAt.
+
+   (13) reports/{reporterId}_{targetType}_{targetId}
+        পোস্ট/কমেন্ট/ইউজার রিপোর্ট।
+        ফিল্ড: reportId, reporterId, targetType, targetId, reason, details, status, createdAt, updatedAt.
+
+   (14) announcements/{announcementId}
+        অ্যাডমিনের পিন করা গ্লোবাল অ্যানাউন্সমেন্ট।
+
+   (15) feedPromos/{promoId}
+        অ্যাডমিনের অ্যানোনিমাস ইন-ফিড ভিডিও/ইমেজ প্রোমো।
+
+   (16) trash/{trashId}
+        AI/Admin মডারেশন রিসাইকেল বিন।
+
+   (17) siteConfig/general
+        সাইটের ডায়নামিক লোগো, ফ্যাভিকন, নাম, ট্যাগলাইন, SEO মেটা ও `primaryAdminUid`।
+
+   (18) adminConfig/aiModeration
+        শুধুমাত্র অ্যাডমিন অ্যাক্সেসযোগ্য AI মডারেশন কনফিগ।
+
+   (19) admins/{uid}
+        সার্ভার-ম্যানেজড অ্যাডমিন RBAC রেজিস্ট্রি (ক্লায়েন্ট রাইট সম্পূর্ণ বন্ধ)।
+
+3. Firebase Realtime Database (RTDB):
+   - URL: `https://hmm-e3899-default-rtdb.asia-southeast1.firebasedatabase.app`
+   - নোড স্ট্রাকচার:
+     - `presence/{uid}`             : `{ online: boolean, lastSeen: timestamp }`
+     - `blocks/{blocker}/{blocked}` : `true`
+     - `chats/{chatId}`             : চ্যাট মেটাডাটা (`direct` বা `group`, participants, lastMessage)
+     - `userChats/{uid}/{chatId}`   : ইউজারের চ্যাট ইনবক্স লিস্ট ও `unreadCount`
+     - `messages/{chatId}/{msgId}`  : রিয়েল-টাইম মেসেজ ও রিড স্ট্যাটাস (`read: true/false`)
+
+
+================================================================================
+৪. সিকিউরিটি রুলস কীভাবে কাজ করে (Firestore & RTDB)
+================================================================================
+
+- Default Deny: রুলসে শুরুতেই সব রিড/রাইট বন্ধ (`allow read, write: if false;`), শুধুমাত্র যাচাইকৃত ইউজার ও ভ্যালিড স্কিমার জন্য অনুমতি দেওয়া আছে।
+- Email Verified Check: যেকোনো রাইট অপারেশনের জন্য `isVerifiedUser()` (`request.auth.token.email_verified == true`) চেক করা হয়।
+- Admin RBAC: `tahasinahammed58@gmail.com` হলো বুটস্ট্র্যাপড অ্যাডমিন (`isBootstrappedAdmin()`), এছাড়া `admins/{uid}` কালেকশনের মাধ্যমে অতিরিক্ত অ্যাডমিন সাপোর্ট আছে।
+- Profile Edit Protection: ইউজার শুধুমাত্র নিজের প্রোফাইলের অনুমোদিত ফিল্ড (`name`, `username`, `bio`, `location`, `jobTitle`, `workplace`, `birthDate`, `socialLinks`, `avatarUrl`, `visibility`, `friendRequestPref`) আপডেট করতে পারে। `isVerified`, `role`, `isSuspended` বা কাউন্টার নিজেরা পাল্টাতে পারে না। ইউজারনেম না পাল্টালে অযথা `usernames/` চেক না করে স্মুথলি সেভ হয়।
+- VIP Cover Photo Gate: শুধুমাত্র `isVerified == true` (VIP) অথবা Admin ইউজাররা `coverPhotoUrl` আপডেট করতে পারে।
+- Two-Way Block Enforcement: ব্লক থাকলে ফ্রেন্ড রিকোয়েস্ট, ফলো, নোটিফিকেশন ও মেসেজ ব্লক হয়ে যায়।
+
+
+================================================================================
+৫. যেভাবে ধাপে ধাপে ফিচারগুলো বানানো ও আপগ্রেড করা হয়েছে
+================================================================================
+
+১. প্রোফাইল ও সোশ্যাল মিডিয়া আপগ্রেড:
+   - Facebook, Instagram, TikTok, YouTube, Blogger, Twitter (X) লিংক অ্যাড করার সুবিধা।
+   - প্রোফাইলে পদবি/জব (`jobTitle`), কর্মস্থল (`workplace`), জন্মতারিখ (`birthDate`), লোকেশন।
+   - যেকোনো ইউজারের প্রোফাইলে ঢুকলে তার সব পোস্ট ও ডিটেইলস দেখার ফিক্স।
+   - ক্লিন প্রোফাইল শেয়ার লিংক (`https://klorixcommunity.vercel.app/username`)।
+
+২. Facebook-স্টাইল মোবাইল ও ডেস্কটপ ইন্টারফেস:
+   - মোবাইলে স্ট্যাটিক টপ বার: বামে হ্যামবার্গার মেনু, মাঝে পুরো KLORIX লোগো (পাশে বাড়তি টেক্সট ছাড়া), ডানে সার্চ ও নোটিফিকেশন আইকন।
+   - হোম পেজের ওপর থেকে ডুপ্লিকেট মেসেজ ও লাইট/ডার্ক মোড বাটন সরানো হয়েছে (থিম সেটিংসে রাখা হয়েছে)।
+   - মোবাইল বটম নেভিগেশনে ৫টি ট্যাব (`Feed`, `Explore`, `Friends`, `Chat`, `Profile`) এবং মোবাইল ড্রয়ার মেনু থেকে এই ৫টি ডুপ্লিকেট আইটেম বাদ দিয়ে শুধু `Notifications`, `Settings`, `Admin Console`, `Sign out` রাখা হয়েছে।
+   - লোডিং স্ক্রিন, লগইন/রেজিস্টার, হেডার ও ড্রয়ারে লোগো যাতে ক্রপ না হয়ে পুরোটা সুন্দরভাবে দেখায় তা ফিক্স করা হয়েছে।
+
+৩. ব্লু ভেরিফিকেশন (VIP) ও কভার ফটো:
+   - অ্যাডমিন প্যানেল থেকে যেকোনো ইউজারের ব্লু ভেরিফিকেশন চালু/বন্ধ করার টগল।
+   - ভেরিফায়েড VIP ইউজার ও অ্যাডমিনরা ফিক্সড `1200 × 450 px (16:6)` রেশিওর কভার ফটো আপলোড করতে পারে যা মোবাইল ও পিসি দুই জায়গাতেই একদম একইভাবে দেখায়।
+
+৪. স্মার্ট পোস্ট কম্পোজার, এমবেড ভিডিও, ইমেজ URL ও ফিড অর্ডারিং:
+   - Facebook এমবেডেড ভিডিওর সাইজ/রেশিও (Horizontal `16:9`, Square `1:1`, Vertical Reel `9:16`) ফিক্স ও ম্যানুয়াল সিলেক্টর।
+   - ক্লিক-টু-এক্সপ্যান্ড কমপ্যাক্ট কম্পোজারে ৩টি মোড: `Text`, `Image URL` (`.png`, `.jpg`, `.gif`, `.webp` লাইভ প্রিভিউ ও লাইটবক্সসহ), এবং `Embed`।
+   - বড় পোস্ট অটোমেটিক সংক্ষিপ্ত হয়ে `See more` / `See less` বাটন দেখায়।
+   - হোম ফিডে রিসেন্ট/নতুন পোস্টগুলো সবসময় অটোমেটিক সবার উপরে (`createdAt desc`) দেখায়।
+
+৫. থ্রেডেড কমেন্ট রিপ্লাই ও রিঅ্যাকশন:
+   - পোস্টের পাশাপাশি প্রতিটি কমেন্ট ও রিপ্লাইয়ে ৭টি ইমোজি রিঅ্যাকশন পিকার + রিঅ্যাক্টর লিস্ট।
+   - যেকোনো কমেন্ট বা রিপ্লাইয়ে `Reply` বাটনে ক্লিক করে সরাসরি থ্রেডেড রিপ্লাই দেওয়া ও নোটিফিকেশন পাঠানো।
+
+৬. Facebook-স্টাইল নোটিফিকেশন:
+   - নোটিফিকেশন পেজে একবার ঢুকলেই সব নোটিফিকেশন `seen` হয়ে হেডার ব্যাজ ক্লিয়ার হয়ে যায়।
+   - ভেতরের লিস্টে যেগুলো ক্লিক করা হয়েছে (`Opened`) আর যেগুলো ক্লিক করা হয়নি (আনরিড হাইলাইট) সেগুলো আলাদাভাবে বোঝা যায়।
+
+৭. ক্রিটিক্যাল সিকিউরিটি ও বাগ ফিক্স:
+   - ফ্রেন্ড রিকোয়েস্ট এক্সেপ্ট করার `permission-denied` ফিক্স (`js/friends.js` + `firestore.rules`)।
+   - প্রোফাইল এডিট ও সোশ্যাল মিডিয়া লিংক সেভ করার `permission-denied` ফিক্স (`js/auth.js` + `firestore.rules`)।
+   - পোস্ট/কমেন্ট কাউন্টার আপডেটগুলোকে আলাদা ও রেজিলিয়েন্ট করা হয়েছে যাতে কোনো অ্যাকাউন্টে অপারেশন আটকে না যায়।
+
+
+================================================================================
+৬. ডিপ্লয়মেন্ট ও আপডেট করার নিয়ম (গুরুত্বপূর্ণ চেকলিস্ট)
+================================================================================
+
+যখনই কোডে বা রুলসে কোনো পরিবর্তন করবেন, এই ৩টি ধাপ মনে রাখবেন:
+
+ধাপ ১ — Cloud Firestore Rules পাবলিশ করা:
+  1. Firebase Console (https://console.firebase.google.com) -> প্রজেক্ট `hmm-e3899` ওপেন করুন।
+  2. Firestore Database -> ডাটাবেস `ai-studio-1db84c66-9714-4593-92c0-e74c85edc7e4` সিলেক্ট করুন।
+  3. Rules ট্যাবে গিয়ে এই প্রজেক্টের `firebase/firestore.rules` ফাইলের পুরো কোড কপি-পেস্ট করে **Publish** করুন।
+
+ধাপ ২ — Realtime Database Rules পাবলিশ করা (মেসেঞ্জারের জন্য):
+  1. Firebase Console -> Realtime Database -> Rules ট্যাবে যান।
+  2. `firebase/database.rules.json` ফাইলের পুরো JSON কপি-পেস্ট করে **Publish** করুন।
+
+ধাপ ৩ — ওয়েবসাইট ডিপ্লয় করা (Vercel):
+  1. সব ফাইল GitHub-এ পুশ করলে অথবা Vercel-এ ডিপ্লয় করলে অটোমেটিক `https://klorixcommunity.vercel.app` আপডেট হয়ে যাবে।
+  2. ব্রাউজারে আপডেট না দেখালে একবার Hard Refresh (`Ctrl + Shift + R`) করুন।
+
+================================================================================
+END OF KLORIX PROJECT DOCUMENTATION
+================================================================================

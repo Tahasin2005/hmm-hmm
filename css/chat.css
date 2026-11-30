@@ -8,10 +8,9 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr);
-  height: calc(100vh - var(--header-h) - 56px);
+  grid-template-columns: 320px minmax(0, 1fr);
+  height: calc(100vh - var(--header-h) - 36px);
   min-height: 520px;
-  max-height: 780px;
   overflow: hidden;
 }
 
@@ -205,6 +204,44 @@
   border-bottom-left-radius: 4px;
 }
 
+.msg-bubble-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.msg-row.mine .msg-bubble-row {
+  flex-direction: row-reverse;
+}
+
+.msg-delete-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.msg-row:hover .msg-delete-btn,
+.msg-row:focus-within .msg-delete-btn,
+.msg-delete-btn:focus-visible {
+  opacity: 1;
+}
+
+.msg-delete-btn:hover {
+  background: var(--crimson-soft);
+  color: var(--crimson);
+}
+
 .msg-meta {
   display: inline-flex;
   align-items: center;
@@ -213,6 +250,39 @@
   color: var(--text-muted);
   margin-top: 3px;
   padding: 0 4px;
+}
+
+.chat-delete-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.chat-delete-option-btn {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  height: auto;
+  padding: 11px 14px;
+  gap: 10px;
+}
+
+.chat-delete-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-delete-option-text strong {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.chat-delete-option-text small {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.85;
 }
 
 .msg-read-tick {

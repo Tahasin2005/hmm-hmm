@@ -270,11 +270,123 @@
   }
 
   // ============================================================================
+  // DELETE MESSAGE & DELETE CHAT HELPERS
+  // ============================================================================
+  function getClearedStorageKey(myUid, chatId) {
+    return "klorix_chat_cleared_" + myUid + "_" + chatId;
+  }
+
+  function getLocalClearedAt(myUid, chatId) {
+    try {
+      var v = parseInt(localStorage.getItem(getClearedStorageKey(myUid, chatId)) || "0", 10);
+      return isNaN(v) ? 0 : v;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function setLocalClearedAt(myUid, chatId, ts) {
+    try {
+      localStorage.setItem(getClearedStorageKey(myUid, chatId), String(ts || 0));
+    } catch (e) {}
+  }
+
+  async function fetchClearedAt(myUid, chatId) {
+    var localTs = getLocalClearedAt(myUid, chatId);
+    try {
+      var snap = await HMM.rtdb.ref("userClearedChats/" + myUid + "/" + chatId).once("value");
+      var remoteTs = snap.exists() && typeof snap.val() === "number" ? snap.val() : 0;
+      var best = Math.max(localTs, remoteTs);
+      if (best > localTs) setLocalClearedAt(myUid, chatId, best);
+      return best;
+    } catch (e) {
+      return localTs;
+    }
+  }
+
+  async function deleteMessageRecord(chatId, messageId, remainingMessages, thread, myUid) {
+    await HMM.rtdb.ref("messages/" + chatId + "/" + messageId).remove();
+
+    var prev = remainingMessages && remainingMessages.length > 0
+      ? remainingMessages[remainingMessages.length - 1]
+      : null;
+
+    var nextText = prev ? prev.text : "Message deleted";
+    var nextTime = prev ? prev.createdAt : Date.now();
+    var nextSenderId = prev ? prev.senderId : myUid;
+    var nextSenderName = prev ? (prev.senderName || "") : "";
+
+    try {
+      await HMM.rtdb.ref("chats/" + chatId).update({
+        lastMessage: nextText,
+        lastMessageTime: nextTime,
+        lastSenderId: nextSenderId,
+        lastSenderName: nextSenderName,
+      });
+    } catch (e) {}
+
+    var targetUids = [myUid];
+    if (thread && thread.type === "direct" && thread.recipient && thread.recipient.uid) {
+      targetUids.push(thread.recipient.uid);
+    } else if (thread && thread.type === "group" && thread.group && thread.group.participants) {
+      Object.keys(thread.group.participants).forEach(function (uid) {
+        if (thread.group.participants[uid] === true && targetUids.indexOf(uid) === -1) {
+          targetUids.push(uid);
+        }
+      });
+    }
+
+    await Promise.all(
+      targetUids.map(function (uid) {
+        return HMM.rtdb
+          .ref("userChats/" + uid + "/" + chatId)
+          .once("value")
+          .then(function (snap) {
+            if (!snap.exists()) return;
+            return HMM.rtdb.ref("userChats/" + uid + "/" + chatId).update({
+              lastMessage: nextText,
+              lastMessageTime: nextTime,
+              lastSenderId: nextSenderId,
+              lastSenderName: nextSenderName,
+            });
+          })
+          .catch(function () {});
+      })
+    );
+  }
+
+  async function deleteConversationRecord(chatId, thread, myUid, mode) {
+    var now = Date.now();
+    setLocalClearedAt(myUid, chatId, now);
+    await HMM.rtdb.ref("userClearedChats/" + myUid + "/" + chatId).set(now).catch(function () {});
+    await HMM.rtdb.ref("userChats/" + myUid + "/" + chatId).remove();
+
+    if (mode === "everyone") {
+      var ops = [
+        HMM.rtdb.ref("messages/" + chatId).remove(),
+        HMM.rtdb.ref("chats/" + chatId).remove().catch(function () {}),
+      ];
+      if (thread && thread.type === "direct" && thread.recipient && thread.recipient.uid) {
+        ops.push(HMM.rtdb.ref("userChats/" + thread.recipient.uid + "/" + chatId).remove().catch(function () {}));
+      } else if (thread && thread.type === "group" && thread.group && thread.group.participants) {
+        Object.keys(thread.group.participants).forEach(function (uid) {
+          if (uid !== myUid) {
+            ops.push(HMM.rtdb.ref("userChats/" + uid + "/" + chatId).remove().catch(function () {}));
+          }
+        });
+      }
+      await Promise.all(ops);
+    }
+  }
+
+  // ============================================================================
   // MESSENGER VIEW CONTROLLER (#messages)
   // ============================================================================
   async function mountChatView(ctx, params) {
     var chatList = [];
     var activeThread = null;
+    var activeMessages = [];
+    var activeClearedAt = 0;
     var activePresence = { online: false, lastSeen: 0 };
     var activeMsgRef = null;
     var activeMsgCb = null;
@@ -394,10 +506,111 @@
       el.style.color = activePresence.online ? "var(--accent)" : "var(--text-muted)";
     }
 
+    function resetToEmptyPane() {
+      detachActiveListeners();
+      activeThread = null;
+      activeMessages = [];
+      activeClearedAt = 0;
+      chatShell.classList.remove("thread-open");
+      renderThreadList();
+      mainPaneEl.innerHTML =
+        '<div class="chat-empty-pane">' +
+        '<div class="empty-state-icon">' + U.ICONS.message + "</div>" +
+        '<h3>Real-Time Text Messenger</h3><p>Select a conversation, start a private chat, or create a group chat with your friends.</p>' +
+        "</div>";
+    }
+
+    function openDeleteChatModal(thread) {
+      if (!thread || !thread.chatId) return;
+      var targetName = thread.type === "group" ? (thread.group.name || "Group Chat") : (thread.recipient.name || "this chat");
+      var canDeleteEveryone = thread.type === "direct" || ctx.isAdmin;
+
+      U.openModal(
+        "Delete chat?",
+        '<p style="font-size:14px;line-height:1.55;color:var(--text-muted);">Choose how you want to delete your conversation with <strong>' +
+          U.escapeHtml(targetName) + "</strong>:</p>" +
+          '<div class="chat-delete-options">' +
+          '<button type="button" id="del-chat-me" class="btn btn-secondary chat-delete-option-btn">' +
+          U.ICONS.trash +
+          '<span class="chat-delete-option-text"><strong>Delete for me</strong><small>Removes this chat from your inbox and clears past messages on your screen.</small></span></button>' +
+          (canDeleteEveryone
+            ? '<button type="button" id="del-chat-all" class="btn btn-danger-soft chat-delete-option-btn">' +
+              U.ICONS.trash +
+              '<span class="chat-delete-option-text"><strong>Delete for everyone</strong><small>Permanently deletes all messages and removes the chat for both people.</small></span></button>'
+            : "") +
+          "</div>" +
+          '<div style="display:flex;justify-content:flex-end;margin-top:14px;">' +
+          '<button type="button" id="del-chat-cancel" class="btn btn-secondary btn-sm">Cancel</button></div>',
+        function (body, close) {
+          body.querySelector("#del-chat-cancel").addEventListener("click", close);
+
+          async function runDelete(mode, btn) {
+            btn.disabled = true;
+            try {
+              await deleteConversationRecord(thread.chatId, thread, ctx.user.uid, mode);
+              close();
+              resetToEmptyPane();
+              U.showToast(
+                mode === "everyone" ? "Conversation deleted for everyone." : "Chat deleted from your inbox.",
+                "success"
+              );
+            } catch (err) {
+              U.showToast(U.getFriendlyErrorMessage(err, "Unable to delete chat. Please check Realtime Database rules."), "error");
+              btn.disabled = false;
+            }
+          }
+
+          body.querySelector("#del-chat-me").addEventListener("click", function (ev) {
+            runDelete("me", ev.currentTarget);
+          });
+
+          var delAllBtn = body.querySelector("#del-chat-all");
+          if (delAllBtn) {
+            delAllBtn.addEventListener("click", function (ev) {
+              runDelete("everyone", ev.currentTarget);
+            });
+          }
+        }
+      );
+    }
+
+    function openDeleteMessageModal(messageId) {
+      if (!activeThread || !messageId) return;
+      var msg = activeMessages.find(function (m) { return m.messageId === messageId; });
+      if (!msg) return;
+      var snippet = msg.text.length > 90 ? msg.text.slice(0, 90) + "..." : msg.text;
+
+      U.openModal(
+        "Delete message?",
+        '<p style="font-size:14px;line-height:1.55;">Are you sure you want to permanently delete this message for everyone in the chat?</p>' +
+          '<div style="margin:10px 0 16px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface-subtle);border:1px solid var(--border);font-size:13.5px;word-break:break-word;">' +
+          U.escapeHtml(snippet) + "</div>" +
+          '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
+          '<button type="button" id="del-msg-cancel" class="btn btn-secondary">Cancel</button>' +
+          '<button type="button" id="del-msg-confirm" class="btn btn-danger">' + U.ICONS.trash + " Delete</button></div>",
+        function (body, close) {
+          body.querySelector("#del-msg-cancel").addEventListener("click", close);
+          body.querySelector("#del-msg-confirm").addEventListener("click", async function (ev) {
+            ev.currentTarget.disabled = true;
+            try {
+              var remaining = activeMessages.filter(function (m) { return m.messageId !== messageId; });
+              await deleteMessageRecord(activeThread.chatId, messageId, remaining, activeThread, ctx.user.uid);
+              close();
+              U.showToast("Message deleted.", "success");
+            } catch (err) {
+              U.showToast(U.getFriendlyErrorMessage(err, "Unable to delete message. Make sure Realtime Database rules are updated."), "error");
+              ev.currentTarget.disabled = false;
+            }
+          });
+        }
+      );
+    }
+
     function renderMessages(messages) {
+      activeMessages = messages || [];
       var scrollEl = document.getElementById("chat-messages-scroll");
       if (!scrollEl || !activeThread) return;
-      if (messages.length === 0) {
+      if (activeMessages.length === 0) {
         var targetName = activeThread.type === "group" ? activeThread.group.name : activeThread.recipient.name;
         scrollEl.innerHTML =
           '<div class="chat-empty-pane"><p>No messages yet. Say hello to ' + U.escapeHtml(targetName) + "!</p></div>";
@@ -407,16 +620,22 @@
       var isGroup = activeThread.type === "group";
       var namesMap = (isGroup && activeThread.group.participantNames) || {};
 
-      scrollEl.innerHTML = messages
+      scrollEl.innerHTML = activeMessages
         .map(function (m) {
           var mine = m.senderId === ctx.user.uid;
+          var canDelete = mine || ctx.isAdmin;
           var senderLabel = !mine && isGroup ? m.senderName || namesMap[m.senderId] || "Member" : "";
           return (
             '<div class="msg-row ' + (mine ? "mine" : "theirs") + '">' +
             (senderLabel
               ? '<a href="#profile?uid=' + encodeURIComponent(m.senderId) + '" class="msg-sender-name">' + U.escapeHtml(senderLabel) + "</a>"
               : "") +
+            '<div class="msg-bubble-row">' +
             '<div class="msg-bubble">' + U.linkifyText(m.text) + "</div>" +
+            (canDelete
+              ? '<button type="button" class="msg-delete-btn" data-delete-msg="' + U.escapeHtml(m.messageId) + '" title="Delete message" aria-label="Delete message">' + U.ICONS.trash + "</button>"
+              : "") +
+            "</div>" +
             '<div class="msg-meta"><span>' + U.escapeHtml(U.formatMessageTime(m.createdAt)) + "</span>" +
             (mine && !isGroup
               ? '<span class="msg-read-tick" title="' + (m.read ? "Read" : "Sent") + '">' + (m.read ? "✓✓" : "✓") + "</span>"
@@ -438,7 +657,10 @@
       activePresCb = null;
     }
 
-    function attachMessageStream(chatId, isGroup) {
+    async function attachMessageStream(chatId, isGroup) {
+      activeClearedAt = await fetchClearedAt(ctx.user.uid, chatId);
+      if (!activeThread || activeThread.chatId !== chatId) return;
+
       activeMsgRef = HMM.rtdb.ref("messages/" + chatId).limitToLast(120);
       activeMsgCb = function (snap) {
         var val = snap.val();
@@ -455,6 +677,7 @@
                   read: Boolean(m.read),
                 };
               })
+              .filter(function (m) { return !activeClearedAt || m.createdAt > activeClearedAt; })
               .sort(function (a, b) { return a.createdAt - b.createdAt; })
           : [];
         renderMessages(list);
@@ -561,6 +784,7 @@
         U.escapeHtml(recipientProfile.name) + (isVer ? " " + U.renderVerifiedBadgeHtml(recipientProfile, "compact") : "") + "</a>" +
         '<div id="chat-active-presence" style="font-size:12px;color:var(--text-muted);">Checking status...</div></div></div>' +
         '<div class="chat-main-actions">' +
+        '<button type="button" id="btn-chat-delete" class="btn btn-danger-soft btn-sm" title="Delete chat">' + U.ICONS.trash + "<span>Delete</span></button>" +
         '<button type="button" id="btn-chat-block-toggle" class="btn ' + (iBlocked ? "btn-secondary" : "btn-danger-soft") + ' btn-sm">' +
         U.ICONS.ban + "<span>" + (iBlocked ? "Unblock" : "Block") + "</span></button>" +
         '<a href="#profile?uid=' + encodeURIComponent(recipientProfile.uid) + '" class="btn btn-secondary btn-sm">Profile</a>' +
@@ -570,6 +794,10 @@
 
       document.getElementById("chat-mobile-back").addEventListener("click", function () {
         chatShell.classList.remove("thread-open");
+      });
+
+      document.getElementById("btn-chat-delete").addEventListener("click", function () {
+        openDeleteChatModal(activeThread);
       });
 
       document.getElementById("btn-chat-block-toggle").addEventListener("click", async function () {
@@ -656,7 +884,9 @@
         '<div style="min-width:0;">' +
         '<div class="user-row-name">' + U.escapeHtml(groupData.name || "Group Chat") + ' <span class="chat-group-tag">Group</span></div>' +
         '<div style="font-size:12px;color:var(--text-muted);">' + memberCount + " members</div></div></div>" +
-        '<button type="button" id="btn-group-members" class="btn btn-secondary btn-sm">' + U.ICONS.users + " Members</button></div>" +
+        '<div class="chat-main-actions">' +
+        '<button type="button" id="btn-chat-delete" class="btn btn-danger-soft btn-sm" title="Delete chat">' + U.ICONS.trash + "<span>Delete</span></button>" +
+        '<button type="button" id="btn-group-members" class="btn btn-secondary btn-sm">' + U.ICONS.users + " Members</button></div></div>" +
         '<div class="chat-messages-scroll" id="chat-messages-scroll"><div class="chat-empty-pane"><div class="spinner"></div></div></div>' +
         '<form class="chat-composer" id="chat-send-form">' +
         '<input id="chat-message-input" type="text" maxlength="' + U.LIMITS.MESSAGE_TEXT_MAX + '" placeholder="Message ' + U.escapeHtml(groupData.name || "group") + '..." autocomplete="off" required />' +
@@ -664,6 +894,10 @@
 
       document.getElementById("chat-mobile-back").addEventListener("click", function () {
         chatShell.classList.remove("thread-open");
+      });
+
+      document.getElementById("btn-chat-delete").addEventListener("click", function () {
+        openDeleteChatModal(activeThread);
       });
 
       document.getElementById("btn-group-members").addEventListener("click", function () {
@@ -911,6 +1145,12 @@
         avatarColor: (summary && (summary.avatarColor || summary.otherAvatarColor)) || "#006A4E",
       };
       openDirectConversation(fullProfile);
+    });
+
+    mainPaneEl.addEventListener("click", function (e) {
+      var delBtn = e.target.closest("[data-delete-msg]");
+      if (!delBtn) return;
+      openDeleteMessageModal(delBtn.dataset.deleteMsg);
     });
 
     filterInput.addEventListener("input", renderThreadList);

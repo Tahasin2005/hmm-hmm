@@ -151,10 +151,11 @@ button {
 }
 
 .header-inner {
-  max-width: 1240px;
+  width: 100%;
+  max-width: none;
   height: 100%;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -212,7 +213,7 @@ button {
 
 .header-search {
   flex: 1;
-  max-width: 420px;
+  max-width: 560px;
   position: relative;
 }
 
@@ -322,17 +323,18 @@ button {
  * APP SHELL (3-COLUMN DESKTOP)
  * ============================================================================ */
 .app-shell {
-  max-width: 1240px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  padding: 20px 16px 40px;
+  padding: 18px 24px 40px;
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr) 290px;
-  gap: 22px;
+  grid-template-columns: 260px minmax(0, 1fr) 300px;
+  gap: 24px;
   align-items: start;
 }
 
 .app-shell.wide-layout {
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: 260px minmax(0, 1fr);
 }
 
 .left-sidebar {
@@ -2005,9 +2007,10 @@ body.drawer-open {
 }
 
 .impersonation-bar-inner {
-  max-width: 1240px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  padding: 8px 14px;
+  padding: 8px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
