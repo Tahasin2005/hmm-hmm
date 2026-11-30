@@ -66,7 +66,7 @@ html, body {
   line-height: 1.5;
   background-color: var(--bg);
   color: var(--text);
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -339,10 +339,33 @@ button {
 
 .left-sidebar {
   position: sticky;
-  top: calc(var(--header-h) + 20px);
+  top: calc(var(--header-h) + 18px);
+  max-height: calc(100vh - var(--header-h) - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-bottom: 6px;
+}
+
+.left-sidebar::-webkit-scrollbar,
+.right-rail::-webkit-scrollbar {
+  width: 5px;
+}
+
+.left-sidebar::-webkit-scrollbar-thumb,
+.right-rail::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: var(--radius-full);
+}
+
+.left-sidebar::-webkit-scrollbar-track,
+.right-rail::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .nav-card {
@@ -450,10 +473,17 @@ button {
 
 .right-rail {
   position: sticky;
-  top: calc(var(--header-h) + 20px);
+  top: calc(var(--header-h) + 18px);
+  max-height: calc(100vh - var(--header-h) - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding-bottom: 6px;
 }
 
 .main-column {
