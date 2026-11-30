@@ -784,7 +784,7 @@
         (extracted.height > 0 && extracted.width > 0 && extracted.height > extracted.width * 1.15);
       return {
         provider: "youtube",
-        embedUrl: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(ytId),
+        embedUrl: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(ytId) + "?enablejsapi=1&rel=0",
         aspect: isShort ? "9:16" : "16:9",
         videoId: ytId,
         label: isShort ? "YouTube Short" : "YouTube Video",
@@ -1029,7 +1029,7 @@
         'px;">' +
         '<iframe src="' +
         escapeHtml(safe.embedUrl) +
-        '" title="' +
+        '" data-playable-embed="1" data-embed-provider="facebook" title="' +
         escapeHtml(safe.label || "Facebook Post") +
         '" width="' +
         fbW +
@@ -1100,6 +1100,8 @@
       ">" +
       '<iframe src="' +
       escapeHtml(safe.embedUrl) +
+      '" data-playable-embed="1" data-embed-provider="' +
+      escapeHtml(safe.provider || "video") +
       '" title="' +
       escapeHtml(displayLabel) +
       '" frameborder="0" scrolling="no" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
@@ -1293,7 +1295,7 @@
       return (
         '<div class="link-preview-card link-preview-video">' +
         '<div class="video-embed-ratio"><iframe src="https://player.vimeo.com/video/' + encodeURIComponent(primary.videoId) +
-        '" title="Vimeo video" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>' +
+        '" data-playable-embed="1" data-embed-provider="vimeo" title="Vimeo video" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>' +
         '<a href="' + escapeHtml(primary.url) + '" target="_blank" rel="noopener noreferrer" class="link-preview-caption">' +
         '<span>Vimeo Video</span><span class="text-muted">· Open ↗</span></a></div>'
       );
@@ -2603,6 +2605,240 @@
     remove: removePromo,
   };
 
+  // ============================================================================
+  // GLOBAL MEDIA PLAYBACK CONTROLLER (Single Active Video + Auto-Pause on Scroll)
+  // ============================================================================
+  var mediaController = (function () {
+    var activeMedia = null;
+    var focusPollTimer = null;
+    var scrollRaf = 0;
+
+    function isPlayableIframe(el) {
+      if (!el || el.tagName !== "IFRAME") return false;
+      if (el.getAttribute("data-playable-embed") === "1") return true;
+      var src = String(el.getAttribute("src") || "");
+      return /youtube(?:-nocookie)?\.com\/embed|facebook\.com\/plugins\/(?:video|post)\.php|player\.vimeo\.com\/video/i.test(src);
+    }
+
+    function getEmbedProvider(iframe) {
+      var explicit = (iframe.getAttribute("data-embed-provider") || "").toLowerCase();
+      if (explicit) return explicit;
+      var src = String(iframe.getAttribute("src") || iframe.getAttribute("data-clean-src") || "");
+      if (/youtube(?:-nocookie)?\.com\/embed/i.test(src)) return "youtube";
+      if (/player\.vimeo\.com\/video/i.test(src)) return "vimeo";
+      if (/facebook\.com\/plugins\//i.test(src)) return "facebook";
+      return "other";
+    }
+
+    function stripAutoplay(url) {
+      return String(url || "")
+        .replace(/([?&])autoplay=(1|true)(&|$)/gi, function (_, p1, _v, p3) {
+          return p3 ? p1 : "";
+        })
+        .replace(/[?&]$/, "");
+    }
+
+    function getVisibleRatio(el) {
+      if (!el || !el.isConnected) return 0;
+      var rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return 0;
+      var topBound = window.innerWidth > 820 ? 62 : 0;
+      var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      var visibleTop = Math.max(rect.top, topBound);
+      var visibleBottom = Math.min(rect.bottom, vh);
+      var visibleH = Math.max(0, visibleBottom - visibleTop);
+      return visibleH / rect.height;
+    }
+
+    function clearFocusPoll() {
+      if (focusPollTimer) {
+        clearInterval(focusPollTimer);
+        focusPollTimer = null;
+      }
+    }
+
+    function startFocusPoll() {
+      clearFocusPoll();
+      focusPollTimer = setInterval(function () {
+        if (!activeMedia || !activeMedia.isConnected) {
+          activeMedia = null;
+          clearFocusPoll();
+          return;
+        }
+        var focused = document.activeElement;
+        if (focused && focused !== activeMedia && isPlayableIframe(focused)) {
+          activate(focused);
+          return;
+        }
+        if (getVisibleRatio(activeMedia) < 0.22) {
+          stopElement(activeMedia);
+        }
+      }, 320);
+    }
+
+    function stopElement(el) {
+      if (!el) return;
+      if (el.tagName === "VIDEO" || el.tagName === "AUDIO") {
+        try {
+          if (!el.paused) el.pause();
+        } catch (e) {}
+        if (activeMedia === el) {
+          activeMedia = null;
+          clearFocusPoll();
+        }
+        return;
+      }
+
+      if (el.tagName === "IFRAME") {
+        var wasPlaying = el.getAttribute("data-media-playing") === "1" || activeMedia === el;
+        el.setAttribute("data-media-playing", "0");
+        if (activeMedia === el) {
+          activeMedia = null;
+          clearFocusPoll();
+        }
+        if (!wasPlaying) return;
+
+        var provider = getEmbedProvider(el);
+        var currentSrc = el.getAttribute("src") || "";
+
+        if (provider === "youtube" && currentSrc.indexOf("enablejsapi=1") !== -1 && el.contentWindow) {
+          try {
+            el.contentWindow.postMessage(
+              JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+              "*"
+            );
+          } catch (e) {}
+        } else if (provider === "vimeo" && el.contentWindow) {
+          try {
+            el.contentWindow.postMessage(JSON.stringify({ method: "pause" }), "*");
+          } catch (e) {}
+        } else {
+          // Facebook plugins/video.php and cross-origin iframes without JS pause API:
+          // reload cleanly to paused poster state so video & audio stop immediately.
+          var cleanSrc = el.getAttribute("data-clean-src") || stripAutoplay(currentSrc);
+          if (cleanSrc && cleanSrc !== "about:blank") {
+            el.setAttribute("data-clean-src", cleanSrc);
+            try {
+              el.src = "about:blank";
+              setTimeout(function () {
+                if (el.isConnected && el.getAttribute("data-media-playing") !== "1") {
+                  el.src = cleanSrc;
+                }
+              }, 45);
+            } catch (e) {}
+          }
+        }
+
+        if (document.activeElement === el) {
+          try {
+            el.blur();
+            window.focus();
+          } catch (e) {}
+        }
+      }
+    }
+
+    function stopAll(exceptEl) {
+      if (activeMedia && activeMedia !== exceptEl) {
+        stopElement(activeMedia);
+      }
+      var videos = document.querySelectorAll("video, audio");
+      for (var i = 0; i < videos.length; i++) {
+        if (videos[i] !== exceptEl && !videos[i].paused) {
+          stopElement(videos[i]);
+        }
+      }
+      var iframes = document.querySelectorAll('iframe[data-media-playing="1"]');
+      for (var j = 0; j < iframes.length; j++) {
+        if (iframes[j] !== exceptEl) {
+          stopElement(iframes[j]);
+        }
+      }
+    }
+
+    function activate(el) {
+      if (!el) return;
+      if (el.tagName === "IFRAME") {
+        if (!isPlayableIframe(el)) return;
+        var src = el.getAttribute("src") || "";
+        if (src && src !== "about:blank" && !el.getAttribute("data-clean-src")) {
+          el.setAttribute("data-clean-src", stripAutoplay(src));
+        }
+        el.setAttribute("data-media-playing", "1");
+      }
+      stopAll(el);
+      activeMedia = el;
+      startFocusPoll();
+    }
+
+    function checkActiveVisibility() {
+      scrollRaf = 0;
+      if (!activeMedia) return;
+      if (!activeMedia.isConnected || getVisibleRatio(activeMedia) < 0.22) {
+        stopElement(activeMedia);
+      }
+    }
+
+    if (typeof window !== "undefined" && typeof document !== "undefined") {
+      // 1. Native <video> / <audio> play detection (capture phase)
+      document.addEventListener(
+        "play",
+        function (e) {
+          var target = e.target;
+          if (target && (target.tagName === "VIDEO" || target.tagName === "AUDIO")) {
+            activate(target);
+          }
+        },
+        true
+      );
+
+      document.addEventListener(
+        "pause",
+        function (e) {
+          if (e.target && e.target === activeMedia) {
+            activeMedia = null;
+            clearFocusPoll();
+          }
+        },
+        true
+      );
+
+      // 2. Cross-origin iframe click/play detection (Facebook, YouTube, Vimeo)
+      function handleWindowBlur() {
+        var checkFocus = function () {
+          var focused = document.activeElement;
+          if (focused && isPlayableIframe(focused)) {
+            activate(focused);
+          }
+        };
+        checkFocus();
+        setTimeout(checkFocus, 45);
+      }
+      window.addEventListener("blur", handleWindowBlur);
+
+      // 3. Auto-pause when scrolled out of viewport
+      window.addEventListener(
+        "scroll",
+        function () {
+          if (!activeMedia || scrollRaf) return;
+          scrollRaf = window.requestAnimationFrame(checkActiveVisibility);
+        },
+        { passive: true }
+      );
+
+      // 4. Stop playback cleanly on route navigation
+      window.addEventListener("hashchange", function () {
+        stopAll();
+      });
+    }
+
+    return {
+      activate: activate,
+      stopElement: stopElement,
+      stopAll: stopAll,
+    };
+  })();
+
   HMM.utils = {
     BOOTSTRAPPED_ADMIN_EMAIL: BOOTSTRAPPED_ADMIN_EMAIL,
     CANONICAL_HOST: CANONICAL_HOST,
@@ -2650,6 +2886,7 @@
     parseSafeEmbedInput: parseSafeEmbedInput,
     renderEmbedPlayerHtml: renderEmbedPlayerHtml,
     fitFacebookPostEmbeds: fitFacebookPostEmbeds,
+    mediaController: mediaController,
     isOwnBrandUrl: isOwnBrandUrl,
     classifyUrl: classifyUrl,
     renderSmartPreviewHtml: renderSmartPreviewHtml,

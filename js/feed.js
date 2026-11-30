@@ -1315,10 +1315,28 @@
       var ytWrap = e.target.closest("[data-yt-play]");
       if (ytWrap) {
         var vid = ytWrap.dataset.ytPlay;
-        ytWrap.outerHTML =
-          '<div class="video-embed-ratio"><iframe src="https://www.youtube-nocookie.com/embed/' +
+        if (U.mediaController) U.mediaController.stopAll();
+        var ratioEl = document.createElement("div");
+        ratioEl.className = "video-embed-ratio";
+        var ytIframe = document.createElement("iframe");
+        ytIframe.src =
+          "https://www.youtube-nocookie.com/embed/" +
           encodeURIComponent(vid) +
-          '?autoplay=1" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>';
+          "?autoplay=1&enablejsapi=1&rel=0";
+        ytIframe.title = "YouTube video player";
+        ytIframe.frameBorder = "0";
+        ytIframe.allow =
+          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+        ytIframe.allowFullscreen = true;
+        ytIframe.setAttribute("data-playable-embed", "1");
+        ytIframe.setAttribute("data-embed-provider", "youtube");
+        ytIframe.setAttribute(
+          "data-clean-src",
+          "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?enablejsapi=1&rel=0"
+        );
+        ratioEl.appendChild(ytIframe);
+        ytWrap.replaceWith(ratioEl);
+        if (U.mediaController) U.mediaController.activate(ytIframe);
         return;
       }
 
