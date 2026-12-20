@@ -440,7 +440,7 @@ service cloud.firestore {
     function isValidSiteConfig(data) {
       return data.keys().hasOnly([
           'siteName', 'tagline', 'logoUrl', 'faviconUrl',
-          'metaDescription', 'metaKeywords', 'primaryAdminUid', 'updatedAt'
+          'metaDescription', 'metaKeywords', 'mobileAppUrl', 'primaryAdminUid', 'updatedAt'
         ])
         && (!('siteName' in data) || (data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 80))
         && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 140))
@@ -448,6 +448,7 @@ service cloud.firestore {
         && (!('faviconUrl' in data) || (data.faviconUrl is string && data.faviconUrl.size() <= 150000))
         && (!('metaDescription' in data) || (data.metaDescription is string && data.metaDescription.size() <= 320))
         && (!('metaKeywords' in data) || (data.metaKeywords is string && data.metaKeywords.size() <= 320))
+        && (!('mobileAppUrl' in data) || (data.mobileAppUrl is string && data.mobileAppUrl.size() <= 1000))
         && (!('primaryAdminUid' in data) || (data.primaryAdminUid is string && data.primaryAdminUid.size() <= 128))
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }

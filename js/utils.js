@@ -710,6 +710,14 @@
       var hMatch = withoutSrc.match(/\bheight\s*=\s*(?:"(\d{2,4})[^"]*"|'(\d{2,4})[^']*'|(\d{2,4}))/i);
       var wVal = wMatch ? parseInt(wMatch[1] || wMatch[2] || wMatch[3] || "0", 10) : 0;
       var hVal = hMatch ? parseInt(hMatch[1] || hMatch[2] || hMatch[3] || "0", 10) : 0;
+      if (!wVal) {
+        var sw = withoutSrc.match(/\bwidth\s*:\s*(\d{2,4})px/i);
+        if (sw) wVal = parseInt(sw[1], 10) || 0;
+      }
+      if (!hVal) {
+        var sh = withoutSrc.match(/\bheight\s*:\s*(\d{2,4})px/i);
+        if (sh) hVal = parseInt(sh[1], 10) || 0;
+      }
       return {
         src: rawSrc,
         width: wVal,
@@ -878,11 +886,19 @@
       if (parsed.pathname.indexOf("/plugins/post.php") === 0) {
         var postHref = parsed.searchParams.get("href");
         if (!postHref) return null;
+        var hasExplicitW = Boolean(extracted.width || parsed.searchParams.get("width"));
+        var hasExplicitH = Boolean(extracted.height || parsed.searchParams.get("height"));
         var rawPostW = parseInt(extracted.width || parsed.searchParams.get("width") || 0, 10) || 500;
-        var rawPostH = parseInt(extracted.height || parsed.searchParams.get("height") || 0, 10) || 680;
-        var postW = Math.max(350, Math.min(500, rawPostW));
-        var postH = Math.max(320, Math.min(1400, rawPostH));
+        var rawPostH = parseInt(extracted.height || parsed.searchParams.get("height") || 0, 10) || 0;
         var showPostText = parsed.searchParams.get("show_text") === "false" ? "false" : "true";
+        var postW = Math.max(350, Math.min(750, hasExplicitW ? rawPostW : 500));
+        // Facebook's embed wizard frequently underestimates height for tall posters & Bengali text;
+        // add a small safety buffer and sensible minimum so the bottom edge is not clipped.
+        var minSafeH = showPostText === "false" ? Math.round(postW * 1.12) : Math.round(postW * 1.28);
+        var computedH = hasExplicitH
+          ? Math.max(rawPostH + (showPostText === "false" ? 40 : 56), minSafeH)
+          : (showPostText === "false" ? 640 : 720);
+        var postH = Math.max(380, Math.min(1400, computedH));
         return {
           provider: "facebook",
           kind: "post",
@@ -974,8 +990,10 @@
       var fbH = parseInt(vp.getAttribute("data-fb-h"), 10) || 680;
       var iframe = vp.querySelector("iframe");
       if (!iframe) return;
-      var availW = vp.clientWidth;
-      if (!availW) return;
+      var stage = vp.parentElement;
+      var stageAvail = stage ? stage.clientWidth - 16 : vp.clientWidth;
+      var availW = Math.min(vp.clientWidth || stageAvail || fbW, stageAvail || fbW);
+      if (!availW || availW <= 0) return;
       if (availW < fbW) {
         var scale = availW / fbW;
         iframe.style.width = fbW + "px";
@@ -1001,6 +1019,42 @@
         fitFacebookPostEmbeds(document);
       }, 120);
     });
+
+    // Listen for optional height resize postMessages from Facebook embed plugins
+    window.addEventListener("message", function (e) {
+      if (!e || !e.origin || !/^https:\/\/(?:www\.|web\.|m\.)?facebook\.com$/i.test(e.origin)) return;
+      var nextH = 0;
+      try {
+        if (typeof e.data === "string") {
+          var m = e.data.match(/height[=:"']+(\d{3,4})/i);
+          if (m) nextH = parseInt(m[1], 10) || 0;
+        } else if (e.data && typeof e.data === "object") {
+          nextH = parseInt(e.data.height || (e.data.params && e.data.params.height) || 0, 10) || 0;
+        }
+      } catch (err) {}
+      if (nextH < 250 || nextH > 1600) return;
+      document.querySelectorAll(".fb-post-embed-viewport iframe").forEach(function (ifr) {
+        if (ifr.contentWindow === e.source) {
+          var vp = ifr.closest(".fb-post-embed-viewport");
+          if (vp) {
+            vp.setAttribute("data-fb-h", String(nextH + 12));
+            fitFacebookPostEmbeds(vp.parentElement);
+          }
+        }
+      });
+    });
+  }
+
+  function stripHeightParamFromFbSrc(urlStr) {
+    try {
+      var u = new URL(urlStr);
+      u.searchParams.delete("height");
+      return u.toString();
+    } catch (e) {
+      return String(urlStr || "").replace(/([?&])height=\d+(&|$)/gi, function (_, p1, p2) {
+        return p2 ? p1 : "";
+      });
+    }
   }
 
   function renderEmbedPlayerHtml(embedObj) {
@@ -1011,7 +1065,9 @@
 
     if (safe.kind === "post") {
       var fbW = safe.width || 500;
-      var fbH = safe.height || 680;
+      var fbH = embedObj.customHeight || safe.height || 680;
+      // Strip &height= from the iframe src sent to Facebook so Facebook does NOT crop the poster server-side
+      var uncroppedFbSrc = stripHeightParamFromFbSrc(safe.embedUrl);
       var safeSourceLink =
         safe.sourceUrl && validateOptionalUrl(safe.sourceUrl) === null ? safe.sourceUrl : "";
 
@@ -1022,20 +1078,22 @@
         fbW +
         '" data-fb-h="' +
         fbH +
+        '" data-fb-base-h="' +
+        fbH +
         '" style="max-width:' +
         fbW +
         "px;height:" +
         fbH +
         'px;">' +
         '<iframe src="' +
-        escapeHtml(safe.embedUrl) +
+        escapeHtml(uncroppedFbSrc) +
         '" data-playable-embed="1" data-embed-provider="facebook" title="' +
         escapeHtml(safe.label || "Facebook Post") +
         '" width="' +
         fbW +
         '" height="' +
         fbH +
-        '" frameborder="0" scrolling="auto" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+        '" frameborder="0" scrolling="yes" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
         "</div></div>" +
         '<div class="native-embed-bar">' +
         '<span class="native-embed-provider">' +
@@ -1043,12 +1101,14 @@
         "<span>" +
         escapeHtml(safe.label || "Facebook Post") +
         "</span></span>" +
+        '<div class="native-embed-actions">' +
+        '<button type="button" class="native-embed-expand-btn" data-fb-expand="1">Full size</button>' +
         (safeSourceLink
           ? '<a href="' +
             escapeHtml(safeSourceLink) +
             '" target="_blank" rel="noopener noreferrer" class="native-embed-ext-link">Open on Facebook &rarr;</a>'
           : "") +
-        "</div></div>"
+        "</div></div></div>"
       );
     }
 
@@ -2052,6 +2112,7 @@
       "KLORIX (KLORIX Community) — Connect. Share. Belong. A modern social network for real-time conversations, community posts, embedded videos, and meaningful connections.",
     metaKeywords:
       "KLORIX, KLORIX Community, social network, community, real-time chat, group chat, video sharing, social media",
+    mobileAppUrl: "https://drive.google.com/file/d/148Ec5ys-pAD8mkP-7TwXfl6kyidHZR1B/view",
     primaryAdminUid: "",
   };
 
@@ -2131,6 +2192,17 @@
     document.querySelectorAll("[data-site-tagline]").forEach(function (el) {
       el.textContent = tagline;
     });
+    var rawAppUrl = (c.mobileAppUrl && String(c.mobileAppUrl).trim()) || DEFAULT_SITE_CONFIG.mobileAppUrl;
+    var appUrl = validateOptionalUrl(rawAppUrl) === null ? rawAppUrl : DEFAULT_SITE_CONFIG.mobileAppUrl;
+    document.querySelectorAll("[data-mobile-app-link]").forEach(function (a) {
+      if (appUrl) {
+        a.setAttribute("href", appUrl);
+        a.setAttribute("data-app-ready", "1");
+      } else {
+        a.setAttribute("href", "#");
+        a.setAttribute("data-app-ready", "0");
+      }
+    });
   }
 
   function initSiteConfig() {
@@ -2145,7 +2217,11 @@
         .onSnapshot(
           function (snap) {
             if (snap.exists && snap.data()) {
-              siteConfigState = Object.assign({}, DEFAULT_SITE_CONFIG, snap.data());
+              var merged = Object.assign({}, DEFAULT_SITE_CONFIG, snap.data());
+              if (!merged.mobileAppUrl || !String(merged.mobileAppUrl).trim()) {
+                merged.mobileAppUrl = DEFAULT_SITE_CONFIG.mobileAppUrl;
+              }
+              siteConfigState = merged;
               saveCachedSiteConfig(siteConfigState);
               applySiteConfigToDom(siteConfigState);
               siteConfigListeners.forEach(function (fn) {
@@ -2159,7 +2235,11 @@
   }
 
   function getSiteConfig() {
-    return Object.assign({}, DEFAULT_SITE_CONFIG, siteConfigState);
+    var cfg = Object.assign({}, DEFAULT_SITE_CONFIG, siteConfigState);
+    if (!cfg.mobileAppUrl || !String(cfg.mobileAppUrl).trim()) {
+      cfg.mobileAppUrl = DEFAULT_SITE_CONFIG.mobileAppUrl;
+    }
+    return cfg;
   }
 
   function onSiteConfigChange(fn) {
@@ -2560,6 +2640,8 @@
     cake: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/></svg>',
     camera: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
     upload: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    download: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    smartphone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>',
     link: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
     plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
     reply: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>',

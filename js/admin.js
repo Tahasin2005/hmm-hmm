@@ -790,6 +790,9 @@
         '<span class="form-hint">Recommended: 120–160 characters for search engines.</span></div>' +
         '<div class="form-group" style="margin-top:12px;"><label class="form-label" for="sc-meta-keys">SEO Meta Keywords (comma-separated)</label>' +
         '<textarea id="sc-meta-keys" class="form-textarea" style="min-height:76px;" maxlength="320">' + U.escapeHtml(cfg.metaKeywords) + "</textarea></div>" +
+        '<div class="form-group" style="margin-top:12px;"><label class="form-label" for="sc-mobile-app-url">Mobile App Download Link (Google Drive / APK)</label>' +
+        '<input id="sc-mobile-app-url" class="form-input" type="url" maxlength="1000" value="' + U.escapeHtml(cfg.mobileAppUrl || "") + '" placeholder="https://drive.google.com/file/d/..." />' +
+        '<span class="form-hint">Shown inside the mobile menu drawer ("Install App" button).</span></div>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">' +
         '<button type="submit" id="sc-save-btn" class="btn btn-primary">Save &amp; Apply Globally</button>' +
         '<button type="button" id="sc-reset-btn" class="btn btn-secondary">Reset KLORIX Defaults</button>' +
@@ -855,6 +858,11 @@
         btn.disabled = true;
         btn.textContent = "Applying...";
         try {
+          var rawAppUrl = (document.getElementById("sc-mobile-app-url").value || "").trim();
+          if (rawAppUrl) {
+            var appUrlErr = U.validateOptionalUrl(rawAppUrl);
+            if (appUrlErr) throw new Error("Mobile App URL: " + appUrlErr);
+          }
           var nextCfg = {
             siteName: U.sanitizeText(document.getElementById("sc-name").value, 80) || "KLORIX",
             tagline: U.sanitizeText(document.getElementById("sc-tagline").value, 140),
@@ -862,6 +870,7 @@
             faviconUrl: (uploadedFavicon || favUrlInp.value.trim()) || HMM.siteConfig.DEFAULT.faviconUrl,
             metaDescription: U.sanitizeText(document.getElementById("sc-meta-desc").value, 320),
             metaKeywords: U.sanitizeText(document.getElementById("sc-meta-keys").value, 320),
+            mobileAppUrl: rawAppUrl,
             primaryAdminUid: data.siteConfig.primaryAdminUid || ctx.user.uid,
             updatedAt: HMM.serverTimestamp(),
           };

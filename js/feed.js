@@ -82,6 +82,13 @@
       }
       embedProvider = parsedEmbed.provider;
       embedUrl = parsedEmbed.embedUrl;
+      if (parsedEmbed.kind === "post" && opts.fbPostHeightOverride && opts.fbPostHeightOverride >= 420 && opts.fbPostHeightOverride <= 1400) {
+        try {
+          var eu = new URL(embedUrl);
+          eu.searchParams.set("height", String(opts.fbPostHeightOverride));
+          embedUrl = eu.toString();
+        } catch (e) {}
+      }
       var allowedAspects = { "16:9": true, "9:16": true, "4:3": true, "1:1": true };
       embedAspect =
         opts.embedAspectOverride && allowedAspects[opts.embedAspectOverride]
@@ -1340,6 +1347,28 @@
         return;
       }
 
+      var fbExpandBtn = e.target.closest("[data-fb-expand]");
+      if (fbExpandBtn) {
+        var card = fbExpandBtn.closest(".native-embed-fb-post");
+        var vp = card ? card.querySelector(".fb-post-embed-viewport") : null;
+        if (vp) {
+          var isExpanded = vp.getAttribute("data-fb-expanded") === "1";
+          var baseH = parseInt(vp.getAttribute("data-fb-base-h") || vp.getAttribute("data-fb-h"), 10) || 680;
+          if (isExpanded) {
+            vp.setAttribute("data-fb-h", String(baseH));
+            vp.setAttribute("data-fb-expanded", "0");
+            fbExpandBtn.textContent = "Full size";
+          } else {
+            var expandedH = Math.min(1320, Math.max(baseH + 280, 920));
+            vp.setAttribute("data-fb-h", String(expandedH));
+            vp.setAttribute("data-fb-expanded", "1");
+            fbExpandBtn.textContent = "Compact";
+          }
+          if (U.fitFacebookPostEmbeds) U.fitFacebookPostEmbeds(card);
+        }
+        return;
+      }
+
       var lightboxBtn = e.target.closest("[data-lightbox-img]");
       if (lightboxBtn) {
         U.openImageLightbox(lightboxBtn.dataset.lightboxImg);
@@ -1799,6 +1828,13 @@
       '<button type="button" class="embed-aspect-btn" data-aspect-pick="1:1">1:1</button>' +
       '<button type="button" class="embed-aspect-btn" data-aspect-pick="9:16">9:16</button>' +
       "</div>" +
+      '<div id="' + uidPrefix + '_fb_height_bar" class="embed-aspect-bar hidden">' +
+      '<span class="embed-aspect-label">Post Height:</span>' +
+      '<button type="button" class="embed-aspect-btn active" data-fbh-pick="0">Auto</button>' +
+      '<button type="button" class="embed-aspect-btn" data-fbh-pick="620">Medium</button>' +
+      '<button type="button" class="embed-aspect-btn" data-fbh-pick="820">Tall</button>' +
+      '<button type="button" class="embed-aspect-btn" data-fbh-pick="1040">Full</button>' +
+      "</div>" +
       '<div id="' + uidPrefix + '_embed_preview"></div>' +
       "</div>" +
       '<div id="' + uidPrefix + '_live_preview"></div>' +
@@ -1824,6 +1860,8 @@
     var embedInput = document.getElementById(uidPrefix + "_embed_input");
     var embedStatus = document.getElementById(uidPrefix + "_embed_status");
     var embedAspectBar = document.getElementById(uidPrefix + "_aspect_bar");
+    var fbHeightBar = document.getElementById(uidPrefix + "_fb_height_bar");
+    var selectedFbPostHeight = 0;
     var embedPreviewEl = document.getElementById(uidPrefix + "_embed_preview");
     var livePreviewEl = document.getElementById(uidPrefix + "_live_preview");
     var counterEl = document.getElementById(uidPrefix + "_counter");
@@ -1947,6 +1985,7 @@
         embedStatus.textContent = "Supports Facebook Posts, Videos & Reels, YouTube & Vimeo.";
         embedStatus.className = "composer-embed-status text-muted";
         if (embedAspectBar) embedAspectBar.classList.add("hidden");
+        if (fbHeightBar) fbHeightBar.classList.add("hidden");
         embedPreviewEl.innerHTML = "";
         updateSubmitState();
         return;
@@ -1957,7 +1996,10 @@
           parsed.kind !== "post" && selectedEmbedAspect !== "auto"
             ? selectedEmbedAspect
             : parsed.aspect;
-        var previewPayload = Object.assign({}, parsed, { aspect: effectiveAspect });
+        var previewPayload = Object.assign({}, parsed, {
+          aspect: effectiveAspect,
+          customHeight: parsed.kind === "post" && selectedFbPostHeight ? selectedFbPostHeight : 0,
+        });
         var detectedName =
           parsed.provider === "facebook" && parsed.kind !== "post"
             ? effectiveAspect === "9:16"
@@ -1969,12 +2011,16 @@
         if (embedAspectBar) {
           embedAspectBar.classList.toggle("hidden", parsed.kind === "post");
         }
+        if (fbHeightBar) {
+          fbHeightBar.classList.toggle("hidden", parsed.kind !== "post");
+        }
         embedPreviewEl.innerHTML = U.renderEmbedPlayerHtml(previewPayload);
         if (U.fitFacebookPostEmbeds) U.fitFacebookPostEmbeds(embedPreviewEl);
       } else {
         embedStatus.textContent = "Unrecognized embed. Paste a Facebook Post/Video or YouTube/Vimeo <iframe> code or link.";
         embedStatus.className = "composer-embed-status err";
         if (embedAspectBar) embedAspectBar.classList.add("hidden");
+        if (fbHeightBar) fbHeightBar.classList.add("hidden");
         embedPreviewEl.innerHTML = "";
       }
       updateSubmitState();
@@ -2004,13 +2050,31 @@
       });
     }
 
+    if (fbHeightBar) {
+      fbHeightBar.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-fbh-pick]");
+        if (!btn) return;
+        selectedFbPostHeight = parseInt(btn.dataset.fbhPick || "0", 10) || 0;
+        fbHeightBar.querySelectorAll("[data-fbh-pick]").forEach(function (b) {
+          b.classList.toggle("active", b === btn);
+        });
+        updateEmbedPreview();
+      });
+    }
+
     imageInput.addEventListener("input", updateImagePreview);
 
     embedInput.addEventListener("input", function () {
       selectedEmbedAspect = "auto";
+      selectedFbPostHeight = 0;
       if (embedAspectBar) {
         embedAspectBar.querySelectorAll("[data-aspect-pick]").forEach(function (b) {
           b.classList.toggle("active", b.dataset.aspectPick === "auto");
+        });
+      }
+      if (fbHeightBar) {
+        fbHeightBar.querySelectorAll("[data-fbh-pick]").forEach(function (b) {
+          b.classList.toggle("active", b.dataset.fbhPick === "0");
         });
       }
       updateEmbedPreview();
@@ -2033,6 +2097,7 @@
           imageUrl: composerMode === "image" ? imageInput.value : "",
           embedRaw: composerMode === "embed" ? embedInput.value : "",
           embedAspectOverride: composerMode === "embed" && selectedEmbedAspect !== "auto" ? selectedEmbedAspect : "",
+          fbPostHeightOverride: composerMode === "embed" && selectedFbPostHeight ? selectedFbPostHeight : 0,
         });
         inputEl.value = "";
         imageInput.value = "";
@@ -2042,10 +2107,17 @@
         imageStatus.className = "composer-embed-status text-muted";
         embedInput.value = "";
         selectedEmbedAspect = "auto";
+        selectedFbPostHeight = 0;
         if (embedAspectBar) {
           embedAspectBar.classList.add("hidden");
           embedAspectBar.querySelectorAll("[data-aspect-pick]").forEach(function (b) {
             b.classList.toggle("active", b.dataset.aspectPick === "auto");
+          });
+        }
+        if (fbHeightBar) {
+          fbHeightBar.classList.add("hidden");
+          fbHeightBar.querySelectorAll("[data-fbh-pick]").forEach(function (b) {
+            b.classList.toggle("active", b.dataset.fbhPick === "0");
           });
         }
         embedPreviewEl.innerHTML = "";

@@ -1452,6 +1452,54 @@ body.drawer-open {
   min-height: 44px;
 }
 
+.mobile-drawer-app-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(0, 106, 78, 0.22);
+  background: linear-gradient(145deg, var(--accent-soft) 0%, var(--surface-subtle) 100%);
+}
+
+.mobile-drawer-app-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mobile-drawer-app-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mobile-drawer-app-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mobile-drawer-app-text strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.mobile-drawer-app-text span {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
 .mobile-drawer-footer {
   display: flex;
   flex-direction: column;

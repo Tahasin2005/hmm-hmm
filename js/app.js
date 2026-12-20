@@ -521,6 +521,18 @@
       '<div class="sidebar-profile-info"><strong class="name-with-badge"><span id="drawer-profile-name">' + U.escapeHtml(profile.name) + "</span>" + verifiedBadge + "</strong>" +
       '<span id="drawer-profile-handle">@' + U.escapeHtml(profile.username) + "</span></div></a>" +
       '<nav class="mobile-drawer-nav"><div class="nav-list">' + drawerNavHtml + "</div></nav>" +
+      '<div class="mobile-drawer-app-card">' +
+      '<div class="mobile-drawer-app-head">' +
+      '<span class="mobile-drawer-app-icon">' + U.ICONS.smartphone + "</span>" +
+      '<div class="mobile-drawer-app-text">' +
+      "<strong>Install App</strong>" +
+      '<span><span data-site-name>' + U.escapeHtml(cfg.siteName) + "</span> মোবাইল অ্যাপটি ডাউনলোড করে ব্যবহার করুন</span>" +
+      "</div></div>" +
+      '<a id="drawer-install-app-btn" class="btn btn-primary btn-sm btn-block" data-mobile-app-link="1" data-app-ready="' +
+      (cfg.mobileAppUrl ? "1" : "0") +
+      '" href="' + U.escapeHtml(cfg.mobileAppUrl || "#") + '" target="_blank" rel="noopener noreferrer">' +
+      U.ICONS.download + "<span>Install App</span></a>" +
+      "</div>" +
       '<div class="mobile-drawer-footer">' +
       (session.isImpersonating
         ? '<button type="button" id="drawer-exit-impersonation" class="btn btn-danger btn-block">Exit to Admin Account</button>'
@@ -619,6 +631,18 @@
     document.getElementById("mobile-drawer-close").addEventListener("click", closeMobileDrawer);
     document.getElementById("mobile-drawer-backdrop").addEventListener("click", closeMobileDrawer);
     document.getElementById("mobile-nav-drawer").addEventListener("click", function (e) {
+      var installLink = e.target.closest("#drawer-install-app-btn");
+      if (installLink) {
+        var liveUrl = (HMM.siteConfig.get().mobileAppUrl || "").trim();
+        if (!liveUrl) {
+          e.preventDefault();
+          U.showToast("অ্যাপ ডাউনলোড লিংক এখনো যুক্ত করা হয়নি। Admin Panel → Site Settings থেকে যুক্ত করুন।", "info");
+          return;
+        }
+        installLink.href = liveUrl;
+        closeMobileDrawer();
+        return;
+      }
       if (e.target.closest("a[href]")) closeMobileDrawer();
     });
 

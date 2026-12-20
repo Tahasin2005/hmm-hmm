@@ -506,12 +506,57 @@
       el.style.color = activePresence.online ? "var(--accent)" : "var(--text-muted)";
     }
 
+    function syncMobileChatViewport() {
+      var vv = window.visualViewport;
+      var h = vv ? Math.round(vv.height) : window.innerHeight;
+      var top = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+      document.documentElement.style.setProperty("--chat-vv-height", h + "px");
+      document.documentElement.style.setProperty("--chat-vv-top", top + "px");
+      if (chatShell.classList.contains("thread-open") && window.innerWidth <= 820) {
+        var scrollEl = document.getElementById("chat-messages-scroll");
+        if (scrollEl) {
+          scrollEl.scrollTop = scrollEl.scrollHeight;
+        }
+      }
+    }
+
+    function setMobileThreadOpen(isOpen) {
+      chatShell.classList.toggle("thread-open", Boolean(isOpen));
+      document.body.classList.toggle("mobile-chat-thread-open", Boolean(isOpen) && window.innerWidth <= 820);
+      syncMobileChatViewport();
+    }
+
+    function onViewportChange() {
+      if (chatShell.classList.contains("thread-open")) {
+        document.body.classList.toggle("mobile-chat-thread-open", window.innerWidth <= 820);
+      } else {
+        document.body.classList.remove("mobile-chat-thread-open");
+      }
+      syncMobileChatViewport();
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", onViewportChange);
+      window.visualViewport.addEventListener("scroll", onViewportChange);
+    }
+    window.addEventListener("resize", onViewportChange);
+    syncMobileChatViewport();
+
+    function bindMobileComposerFocus() {
+      var input = document.getElementById("chat-message-input");
+      if (!input) return;
+      input.addEventListener("focus", function () {
+        setTimeout(syncMobileChatViewport, 120);
+        setTimeout(syncMobileChatViewport, 350);
+      });
+    }
+
     function resetToEmptyPane() {
       detachActiveListeners();
       activeThread = null;
       activeMessages = [];
       activeClearedAt = 0;
-      chatShell.classList.remove("thread-open");
+      setMobileThreadOpen(false);
       renderThreadList();
       mainPaneEl.innerHTML =
         '<div class="chat-empty-pane">' +
@@ -742,6 +787,8 @@
         '<input id="chat-message-input" type="text" maxlength="' + U.LIMITS.MESSAGE_TEXT_MAX + '" placeholder="Type a message..." autocomplete="off" required />' +
         '<button type="submit" id="chat-send-btn" class="btn btn-primary">' + U.ICONS.send + "<span>Send</span></button></form>";
 
+      bindMobileComposerFocus();
+
       document.getElementById("chat-send-form").addEventListener("submit", async function (e) {
         e.preventDefault();
         var input = document.getElementById("chat-message-input");
@@ -766,7 +813,7 @@
       if (!recipientProfile || recipientProfile.uid === ctx.user.uid) return;
       var chatId = U.getPairId(ctx.user.uid, recipientProfile.uid);
       activeThread = { type: "direct", chatId: chatId, recipient: recipientProfile };
-      chatShell.classList.add("thread-open");
+      setMobileThreadOpen(true);
       renderThreadList();
       detachActiveListeners();
 
@@ -793,7 +840,7 @@
         '<div id="chat-composer-slot"></div>';
 
       document.getElementById("chat-mobile-back").addEventListener("click", function () {
-        chatShell.classList.remove("thread-open");
+        setMobileThreadOpen(false);
       });
 
       document.getElementById("btn-chat-delete").addEventListener("click", function () {
@@ -873,7 +920,7 @@
       var memberCount = memberUids.length || groupData.memberCount || 2;
 
       activeThread = { type: "group", chatId: chatId, group: groupData };
-      chatShell.classList.add("thread-open");
+      setMobileThreadOpen(true);
       renderThreadList();
       detachActiveListeners();
 
@@ -893,8 +940,9 @@
         '<button type="submit" id="chat-send-btn" class="btn btn-primary">' + U.ICONS.send + "<span>Send</span></button></form>";
 
       document.getElementById("chat-mobile-back").addEventListener("click", function () {
-        chatShell.classList.remove("thread-open");
+        setMobileThreadOpen(false);
       });
+      bindMobileComposerFocus();
 
       document.getElementById("btn-chat-delete").addEventListener("click", function () {
         openDeleteChatModal(activeThread);
@@ -1244,6 +1292,12 @@
     });
 
     ctx.onCleanup(function () {
+      document.body.classList.remove("mobile-chat-thread-open");
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener("resize", onViewportChange);
+        window.visualViewport.removeEventListener("scroll", onViewportChange);
+      }
+      window.removeEventListener("resize", onViewportChange);
       myChatsRef.off("value", myChatsCb);
       if (unsubBlocks) unsubBlocks();
       detachActiveListeners();
