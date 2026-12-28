@@ -230,7 +230,7 @@
         '<div class="empty-state-icon" style="background:var(--crimson-soft);color:var(--crimson);">' + U.ICONS.shield + "</div>" +
         "<h3>Admin access required</h3>" +
         "<p>This moderation console is restricted to authorized administrators.</p>" +
-        '<a href="#feed" class="btn btn-primary btn-sm">Return to Home Feed</a></div>';
+        '<a href="/" class="btn btn-primary btn-sm">Return to Home Feed</a></div>';
       return;
     }
 
@@ -1224,7 +1224,7 @@
               var isVip = Boolean(u.isVerified) && !isAdm;
               var isVer = isAdm || isVip;
               return (
-                '<tr><td data-label="Member"><a href="#profile?uid=' + encodeURIComponent(u.uid) + '" style="display:flex;align-items:center;gap:10px;">' +
+                '<tr><td data-label="Member"><a href="/profile?uid=' + encodeURIComponent(u.uid) + '" style="display:flex;align-items:center;gap:10px;">' +
                 U.renderAvatarHtml({ name: u.name, avatarUrl: u.avatarUrl, avatarColor: u.avatarColor, size: "sm", isAdmin: isAdm, isVerified: isVer }) +
                 '<div><strong class="name-with-badge">' + U.escapeHtml(u.name) + (isVer ? " " + U.renderVerifiedBadgeHtml(u, "compact") : "") +
                 '</strong><div class="text-muted" style="font-size:12px;">@' + U.escapeHtml(u.username) + "</div></div></a></td>" +
@@ -1239,7 +1239,7 @@
                   ? '<button type="button" class="btn ' + (isVip ? "btn-vip-active" : "btn-outline") + ' btn-sm" data-toggle-verify="' + U.escapeHtml(u.uid) + '" data-verified="' + (isVip ? "1" : "0") + '" title="' + (isVip ? "Remove Blue Verification & VIP status" : "Grant Blue Verification & VIP Cover Photo access") + '">' +
                     (isVip ? U.renderVipBadgeHtml("compact") + " VIP Active" : U.ICONS.check + " Verify VIP") + "</button>"
                   : "") +
-                '<a href="#inspect?uid=' + encodeURIComponent(u.uid) + '" class="btn btn-secondary btn-sm" title="Inspect account read-only">' + U.ICONS.eye + " View</a>" +
+                '<a href="/inspect?uid=' + encodeURIComponent(u.uid) + '" class="btn btn-secondary btn-sm" title="Inspect account read-only">' + U.ICONS.eye + " View</a>" +
                 (!isSelf
                   ? '<button type="button" class="btn btn-primary btn-sm" data-login-as-uid="' + U.escapeHtml(u.uid) + '" title="Log into this account to post, message &amp; manage">' + U.ICONS.user + " Login As</button>"
                   : "") +
@@ -1263,7 +1263,7 @@
             .map(function (p) {
               var txt = String(p.text || (p.postType === "embed" ? "[Embedded " + (p.embedProvider || "video") + "]" : ""));
               return (
-                '<tr><td data-label="Author"><a href="#profile?uid=' + encodeURIComponent(p.authorId) + '"><strong>' + U.escapeHtml(p.authorName) + '</strong><br/><span class="text-muted" style="font-size:12px;">@' + U.escapeHtml(p.authorUsername) + "</span></a></td>" +
+                '<tr><td data-label="Author"><a href="/profile?uid=' + encodeURIComponent(p.authorId) + '"><strong>' + U.escapeHtml(p.authorName) + '</strong><br/><span class="text-muted" style="font-size:12px;">@' + U.escapeHtml(p.authorUsername) + "</span></a></td>" +
                 '<td data-label="Content" style="max-width:340px;word-break:break-word;">' + U.escapeHtml(txt.slice(0, 180)) + (txt.length > 180 ? "…" : "") + "</td>" +
                 '<td data-label="Engagement" class="tabular-nums text-muted" style="font-size:12.5px;">' + (p.likesCount || 0) + " reactions · " + (p.commentsCount || 0) + " comments</td>" +
                 '<td data-label="Posted" class="text-muted">' + U.escapeHtml(U.formatRelativeTime(p.createdAt)) + "</td>" +
@@ -1561,7 +1561,7 @@
       ctx.mainEl.innerHTML =
         '<div class="card empty-state"><h3>Admin access required</h3>' +
         '<p>Account Inspector is restricted to authorized administrators.</p>' +
-        '<a href="#feed" class="btn btn-primary btn-sm">Back to Feed</a></div>';
+        '<a href="/" class="btn btn-primary btn-sm">Back to Feed</a></div>';
       return;
     }
 
@@ -1579,7 +1579,7 @@
       ctx.mainEl.innerHTML =
         '<div class="card empty-state"><h3>User not found</h3>' +
         '<p>This account may have been deleted.</p>' +
-        '<a href="#admin" class="btn btn-primary btn-sm">Back to Admin Console</a></div>';
+        '<a href="/admin" class="btn btn-primary btn-sm">Back to Admin Console</a></div>';
       return;
     }
 
@@ -1660,7 +1660,7 @@
       (targetProfile.uid !== ctx.user.uid
         ? '<button type="button" id="btn-inspect-login-as" class="btn btn-primary btn-sm">' + U.ICONS.user + " Login as @" + U.escapeHtml(targetProfile.username) + "</button>"
         : "") +
-      '<a href="#admin" class="btn btn-secondary btn-sm">Exit View-As</a>' +
+      '<a href="/admin" class="btn btn-secondary btn-sm">Exit View-As</a>' +
       "</div>" +
       "</div>" +
       '<div class="card admin-console-card">' +
@@ -1730,7 +1730,7 @@
           '<div class="kpi-card"><div class="kpi-label">Following</div><div class="kpi-value">' + (targetProfile.followingCount || 0) + "</div></div>" +
           "</div>" +
           '<p class="text-muted" style="font-size:13.5px;line-height:1.6;">' + U.escapeHtml(targetProfile.bio || "No bio set.") + "</p>" +
-          '<div style="margin-top:14px;"><a href="#profile?uid=' + encodeURIComponent(targetUid) + '" class="btn btn-secondary btn-sm">Open Public Profile</a></div>' +
+          '<div style="margin-top:14px;"><a href="/profile?uid=' + encodeURIComponent(targetUid) + '" class="btn btn-secondary btn-sm">Open Public Profile</a></div>' +
           "</div></div>";
 
         var vipToggleBtn = document.getElementById("btn-inspect-toggle-vip");
@@ -1793,7 +1793,7 @@
             U.renderAvatarHtml({ name: u ? u.name : fid, avatarUrl: u ? u.avatarUrl : "", avatarColor: u ? u.avatarColor : "#006A4E", size: "sm" }) +
             '<div class="user-row-meta"><span class="user-row-name">' + U.escapeHtml(u ? u.name : fid) + '</span>' +
             '<span class="user-row-handle">@' + U.escapeHtml(u ? u.username : "member") + "</span></div></div>" +
-            '<a href="#inspect?uid=' + encodeURIComponent(fid) + '" class="btn btn-outline btn-sm">' + U.ICONS.eye + " Inspect</a></div>";
+            '<a href="/inspect?uid=' + encodeURIComponent(fid) + '" class="btn btn-outline btn-sm">' + U.ICONS.eye + " Inspect</a></div>";
         });
         panel.innerHTML =
           '<div class="admin-grid-2">' +

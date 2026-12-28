@@ -30,7 +30,7 @@
     <meta name="twitter:image" content="https://community.klorixtech.com/assets/images/og-banner.png" />
     <meta name="twitter:image:alt" content="KLORIX Community by KlorixTech — Connect. Share. Belong." />
     <meta name="theme-color" content="#006A4E" />
-    <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" id="dynamic-favicon" />
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" id="dynamic-favicon" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -70,7 +70,7 @@
               "@type": "SearchAction",
               "target": {
                 "@type": "EntryPoint",
-                "urlTemplate": "https://community.klorixtech.com/#explore?q={search_term_string}"
+                "urlTemplate": "https://community.klorixtech.com/explore?q={search_term_string}"
               },
               "query-input": "required name=search_term_string"
             }
@@ -104,12 +104,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/style.css" />
-    <link rel="stylesheet" href="css/auth.css" />
-    <link rel="stylesheet" href="css/feed.css" />
-    <link rel="stylesheet" href="css/profile.css" />
-    <link rel="stylesheet" href="css/chat.css" />
-    <link rel="stylesheet" href="css/responsive.css" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/auth.css" />
+    <link rel="stylesheet" href="/css/feed.css" />
+    <link rel="stylesheet" href="/css/profile.css" />
+    <link rel="stylesheet" href="/css/chat.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
     <script>
       (function () {
         try {
@@ -121,8 +121,10 @@
           if (rawCfg) {
             var cfg = JSON.parse(rawCfg);
             if (cfg.faviconUrl) {
+              var favUrl = String(cfg.faviconUrl);
+              if (/^assets\//i.test(favUrl)) favUrl = "/" + favUrl;
               var fav = document.getElementById("dynamic-favicon");
-              if (fav) { fav.href = cfg.faviconUrl; fav.removeAttribute("type"); }
+              if (fav) { fav.href = favUrl; fav.removeAttribute("type"); }
             }
             if (cfg.siteName) {
               var fullTitle = cfg.siteName === "KLORIX"
@@ -146,7 +148,7 @@
   <body>
     <div id="app-root">
       <div class="loading-screen">
-        <img src="assets/icons/logo.svg" alt="KLORIX Community by KlorixTech" class="loading-logo-full" data-site-logo />
+        <img src="/assets/icons/logo.svg" alt="KLORIX Community by KlorixTech" class="loading-logo-full" data-site-logo />
         <div class="spinner"></div>
         <p class="text-muted" style="font-size:14px;">Loading...</p>
       </div>
@@ -161,9 +163,9 @@
         </p>
         <nav aria-label="KLORIX Community links">
           <a href="https://klorixtech.com/">KlorixTech Official Site</a> |
-          <a href="https://community.klorixtech.com/explore.html">Explore Community</a> |
-          <a href="https://community.klorixtech.com/register.html">Create Account</a> |
-          <a href="https://community.klorixtech.com/login.html">Log In</a>
+          <a href="https://community.klorixtech.com/explore">Explore Community</a> |
+          <a href="https://community.klorixtech.com/register">Create Account</a> |
+          <a href="https://community.klorixtech.com/login">Log In</a>
         </nav>
       </main>
     </noscript>
@@ -174,32 +176,34 @@
           if (raw) {
             var cfg = JSON.parse(raw);
             if (cfg && cfg.logoUrl) {
+              var logoUrl = String(cfg.logoUrl);
+              if (/^assets\//i.test(logoUrl)) logoUrl = "/" + logoUrl;
               var img = document.querySelector("#app-root [data-site-logo]");
-              if (img) img.src = cfg.logoUrl;
+              if (img) img.src = logoUrl;
             }
           }
         } catch (e) {}
       })();
     </script>
 
-    <!-- Official Firebase Web SDK v11.6.1 Compat CDN (works directly on file://, Vercel, and cPanel) -->
+    <!-- Official Firebase Web SDK v11.6.1 Compat CDN (works directly on Vercel and custom domains) -->
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-database-compat.js"></script>
 
-    <!-- KLORIX Application Scripts (classic order, zero build step, zero CORS issues on file://) -->
-    <script src="js/firebase.js"></script>
-    <script src="js/utils.js"></script>
-    <script src="js/auth.js"></script>
-    <script src="js/friends.js"></script>
-    <script src="js/feed.js"></script>
-    <script src="js/profile.js"></script>
-    <script src="js/search.js"></script>
-    <script src="js/chat.js"></script>
-    <script src="js/notifications.js"></script>
-    <script src="js/settings.js"></script>
-    <script src="js/admin.js"></script>
-    <script src="js/app.js"></script>
+    <!-- KLORIX Application Scripts (classic order, zero build step) -->
+    <script src="/js/firebase.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/friends.js"></script>
+    <script src="/js/feed.js"></script>
+    <script src="/js/profile.js"></script>
+    <script src="/js/search.js"></script>
+    <script src="/js/chat.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script src="/js/settings.js"></script>
+    <script src="/js/admin.js"></script>
+    <script src="/js/app.js"></script>
   </body>
 </html>

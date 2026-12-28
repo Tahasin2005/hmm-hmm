@@ -21,6 +21,7 @@ const MIME = {
   ".woff2": "font/woff2",
   ".woff": "font/woff",
   ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
 };
 
 const server = http.createServer((req, res) => {
@@ -45,6 +46,18 @@ const server = http.createServer((req, res) => {
   }
 
   if (!fs.existsSync(fullPath)) {
+    const isAssetOrApi = /^\/(api|assets|css|js)\//i.test(urlPath);
+    const hasExtension = path.extname(urlPath) !== "";
+    if (!isAssetOrApi && !hasExtension) {
+      const spaIndex = path.join(ROOT, "index.html");
+      if (fs.existsSync(spaIndex)) {
+        res.writeHead(200, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-cache",
+        });
+        return fs.createReadStream(spaIndex).pipe(res);
+      }
+    }
     const fallback404 = path.join(ROOT, "404.html");
     if (fs.existsSync(fallback404)) {
       res.writeHead(404, {

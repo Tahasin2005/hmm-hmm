@@ -28,22 +28,22 @@
   function linkForNotification(item) {
     switch (item.type) {
       case "vip_verified":
-        return "#profile";
+        return "/profile";
       case "message":
         if (item.referenceId && String(item.referenceId).indexOf("grp_") === 0) {
-          return "#messages?chat=" + encodeURIComponent(item.referenceId);
+          return "/messages?chat=" + encodeURIComponent(item.referenceId);
         }
-        return "#messages?uid=" + encodeURIComponent(item.senderId);
-      case "friend_request": return "#friends";
+        return "/messages?uid=" + encodeURIComponent(item.senderId);
+      case "friend_request": return "/friends";
       case "friend_accepted":
-      case "follow": return "#profile?uid=" + encodeURIComponent(item.senderId);
+      case "follow": return "/profile?uid=" + encodeURIComponent(item.senderId);
       case "like":
       case "comment":
       case "comment_reply":
       case "mention":
       case "tag":
-        return item.referenceId ? "#feed?post=" + encodeURIComponent(item.referenceId) : "#feed";
-      default: return "#feed";
+        return item.referenceId ? "/?post=" + encodeURIComponent(item.referenceId) : "/";
+      default: return "/";
     }
   }
 

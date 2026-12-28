@@ -32,19 +32,22 @@ module.exports = async function handler(req, res) {
   const origin = await fetchConfiguredSiteUrl();
   const txt =
     "User-agent: *\n" +
-    "Disallow: /admin/\n" +
+    "Disallow: /admin\n" +
     "Disallow: /admin.html\n" +
-    "Disallow: /settings/\n" +
+    "Disallow: /inspect\n" +
+    "Disallow: /settings\n" +
     "Disallow: /settings.html\n" +
-    "Disallow: /messages/\n" +
+    "Disallow: /messages\n" +
     "Disallow: /messages.html\n" +
+    "Disallow: /notifications\n" +
     "Disallow: /notifications.html\n" +
+    "Disallow: /forgot-password\n" +
     "Disallow: /forgot-password.html\n" +
     "Disallow: /api/\n\n" +
     "Allow: /\n" +
-    "Allow: /explore.html\n" +
-    "Allow: /login.html\n" +
-    "Allow: /register.html\n" +
+    "Allow: /explore\n" +
+    "Allow: /login\n" +
+    "Allow: /register\n" +
     "Allow: /assets/\n\n" +
     "Sitemap: " + origin + "/sitemap.xml\n";
 

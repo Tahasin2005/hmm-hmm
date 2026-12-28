@@ -416,16 +416,16 @@
     var cfg = HMM.siteConfig.get();
 
     var navItems = [
-      { id: "feed", label: "Home Feed", href: "#feed", icon: U.ICONS.home },
-      { id: "explore", label: "Explore", href: "#explore", icon: U.ICONS.compass },
-      { id: "friends", label: "Friends", href: "#friends", icon: U.ICONS.users, badgeId: "badge-friends", drawerBadgeId: "drawer-badge-friends" },
-      { id: "messages", label: "Messages", href: "#messages", icon: U.ICONS.message, badgeId: "badge-messages", drawerBadgeId: "drawer-badge-messages" },
-      { id: "notifications", label: "Notifications", href: "#notifications", icon: U.ICONS.bell, badgeId: "badge-notifs", drawerBadgeId: "drawer-badge-notifs" },
-      { id: "profile", label: "My Profile", href: "#profile", icon: U.ICONS.user },
-      { id: "settings", label: "Settings", href: "#settings", icon: U.ICONS.settings },
+      { id: "feed", label: "Home Feed", href: "/", icon: U.ICONS.home },
+      { id: "explore", label: "Explore", href: "/explore", icon: U.ICONS.compass },
+      { id: "friends", label: "Friends", href: "/friends", icon: U.ICONS.users, badgeId: "badge-friends", drawerBadgeId: "drawer-badge-friends" },
+      { id: "messages", label: "Messages", href: "/messages", icon: U.ICONS.message, badgeId: "badge-messages", drawerBadgeId: "drawer-badge-messages" },
+      { id: "notifications", label: "Notifications", href: "/notifications", icon: U.ICONS.bell, badgeId: "badge-notifs", drawerBadgeId: "drawer-badge-notifs" },
+      { id: "profile", label: "My Profile", href: "/profile", icon: U.ICONS.user },
+      { id: "settings", label: "Settings", href: "/settings", icon: U.ICONS.settings },
     ];
     if (isAdmin) {
-      navItems.push({ id: "admin", label: "Admin Console", href: "#admin", icon: U.ICONS.shield });
+      navItems.push({ id: "admin", label: "Admin Console", href: "/admin", icon: U.ICONS.shield });
     }
 
     var leftNavHtml = navItems
@@ -468,8 +468,8 @@
         '<span>Logged in as <strong>' + U.escapeHtml(profile.name) + '</strong> (@' + U.escapeHtml(profile.username) + ")</span>" +
         "</div>" +
         '<div class="impersonation-bar-actions">' +
-        '<a href="#profile" class="btn btn-secondary btn-sm">Profile</a>' +
-        '<a href="#messages" class="btn btn-secondary btn-sm">Messages</a>' +
+        '<a href="/profile" class="btn btn-secondary btn-sm">Profile</a>' +
+        '<a href="/messages" class="btn btn-secondary btn-sm">Messages</a>' +
         '<button type="button" id="btn-exit-impersonation" class="btn btn-danger btn-sm">Exit to Admin</button>' +
         "</div></div></div>"
       : "";
@@ -480,11 +480,11 @@
       '<div class="header-left-group">' +
       '<button type="button" id="mobile-drawer-toggle" class="icon-btn mobile-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav-drawer">' +
       U.ICONS.menu + "</button>" +
-      '<a href="#feed" class="brand-link brand-link-desktop" aria-label="' + U.escapeHtml(cfg.siteName) + ' Home">' +
+      '<a href="/" class="brand-link brand-link-desktop" aria-label="' + U.escapeHtml(cfg.siteName) + ' Home">' +
       '<img src="' + U.escapeHtml(cfg.logoUrl) + '" alt="' + U.escapeHtml(cfg.siteName) + '" class="brand-logo-full" data-site-logo />' +
       "</a>" +
       "</div>" +
-      '<a href="#feed" class="brand-link brand-link-mobile" aria-label="' + U.escapeHtml(cfg.siteName) + ' Home">' +
+      '<a href="/" class="brand-link brand-link-mobile" aria-label="' + U.escapeHtml(cfg.siteName) + ' Home">' +
       '<img src="' + U.escapeHtml(cfg.logoUrl) + '" alt="' + U.escapeHtml(cfg.siteName) + '" class="brand-logo-full" data-site-logo />' +
       "</a>" +
       '<form id="global-search-form" class="header-search" role="search">' +
@@ -492,8 +492,8 @@
       '<input id="global-search-input" type="search" placeholder="Search people, @usernames, #hashtags..." aria-label="Search people and hashtags" /></form>' +
       '<div class="header-actions">' +
       '<button type="button" id="hdr-mobile-search-btn" class="icon-btn mobile-search-toggle-btn" title="Search" aria-label="Search" aria-expanded="false">' + U.ICONS.search + "</button>" +
-      '<a href="#notifications" class="icon-btn" data-hdr-nav="notifications" title="Notifications" aria-label="Notifications">' + U.ICONS.bell + '<span id="hdr-badge-notifs" class="badge-dot hidden">0</span></a>' +
-      '<a href="#profile" class="header-user-btn" title="My profile" id="hdr-user-link">' +
+      '<a href="/notifications" class="icon-btn" data-hdr-nav="notifications" title="Notifications" aria-label="Notifications">' + U.ICONS.bell + '<span id="hdr-badge-notifs" class="badge-dot hidden">0</span></a>' +
+      '<a href="/profile" class="header-user-btn" title="My profile" id="hdr-user-link">' +
       '<span id="hdr-profile-avatar">' + U.renderAvatarHtml({ name: profile.name, avatarUrl: profile.avatarUrl, avatarColor: profile.avatarColor, size: "xs", isAdmin: isOfficialAdmin, isVerified: isVerifiedProfile }) + "</span>" +
       '<span class="header-user-name" id="hdr-profile-name">' + U.escapeHtml(profile.name) + "</span>" +
       (verifiedBadge ? '<span class="header-user-admin-badge">' + verifiedBadge + "</span>" : "") +
@@ -512,11 +512,11 @@
       '<div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop" aria-hidden="true"></div>' +
       '<aside id="mobile-nav-drawer" class="mobile-nav-drawer" aria-label="Navigation menu">' +
       '<div class="mobile-drawer-head">' +
-      '<a href="#feed" class="brand-link" aria-label="' + U.escapeHtml(cfg.siteName) + ' Home">' +
+      '<a href="/" class="brand-link" aria-label="' + U.escapeHtml(cfg.siteName) + ' Home">' +
       '<img src="' + U.escapeHtml(cfg.logoUrl) + '" alt="' + U.escapeHtml(cfg.siteName) + '" class="brand-logo-full" data-site-logo /></a>' +
       '<button type="button" id="mobile-drawer-close" class="icon-btn" aria-label="Close navigation menu">' + U.ICONS.close + "</button>" +
       "</div>" +
-      '<a href="#profile" class="sidebar-profile-mini" id="drawer-profile-card">' +
+      '<a href="/profile" class="sidebar-profile-mini" id="drawer-profile-card">' +
       '<span id="drawer-profile-avatar">' + U.renderAvatarHtml({ name: profile.name, avatarUrl: profile.avatarUrl, avatarColor: profile.avatarColor, size: "md", online: true, isAdmin: isOfficialAdmin, isVerified: isVerifiedProfile }) + "</span>" +
       '<div class="sidebar-profile-info"><strong class="name-with-badge"><span id="drawer-profile-name">' + U.escapeHtml(profile.name) + "</span>" + verifiedBadge + "</strong>" +
       '<span id="drawer-profile-handle">@' + U.escapeHtml(profile.username) + "</span></div></a>" +
@@ -542,7 +542,7 @@
 
       '<div class="app-shell" id="hmm-app-shell">' +
       '<aside class="left-sidebar">' +
-      '<a href="#profile" class="sidebar-profile-mini" id="sidebar-profile-card">' +
+      '<a href="/profile" class="sidebar-profile-mini" id="sidebar-profile-card">' +
       '<span id="sidebar-profile-avatar">' + U.renderAvatarHtml({ name: profile.name, avatarUrl: profile.avatarUrl, avatarColor: profile.avatarColor, size: "md", online: true, isAdmin: isOfficialAdmin, isVerified: isVerifiedProfile }) + "</span>" +
       '<div class="sidebar-profile-info"><strong class="name-with-badge"><span id="sidebar-profile-name">' + U.escapeHtml(profile.name) + "</span>" + verifiedBadge + "</strong>" +
       '<span id="sidebar-profile-handle">@' + U.escapeHtml(profile.username) + "</span></div></a>" +
@@ -557,11 +557,11 @@
       '<aside class="right-rail" id="page-right-rail"></aside>' +
       "</div>" +
       '<nav class="mobile-bottom-nav" aria-label="Mobile navigation">' +
-      '<a href="#feed" class="mobile-nav-item" data-mob-nav="feed">' + U.ICONS.home + "<span>Feed</span></a>" +
-      '<a href="#explore" class="mobile-nav-item" data-mob-nav="explore">' + U.ICONS.compass + "<span>Explore</span></a>" +
-      '<a href="#friends" class="mobile-nav-item" data-mob-nav="friends">' + U.ICONS.users + '<span>Friends</span><span id="mob-badge-friends" class="badge-dot hidden">0</span></a>' +
-      '<a href="#messages" class="mobile-nav-item" data-mob-nav="messages">' + U.ICONS.message + '<span>Chat</span><span id="mob-badge-messages" class="badge-dot hidden">0</span></a>' +
-      '<a href="#profile" class="mobile-nav-item" data-mob-nav="profile">' + U.ICONS.user + "<span>Profile</span></a>" +
+      '<a href="/" class="mobile-nav-item" data-mob-nav="feed">' + U.ICONS.home + "<span>Feed</span></a>" +
+      '<a href="/explore" class="mobile-nav-item" data-mob-nav="explore">' + U.ICONS.compass + "<span>Explore</span></a>" +
+      '<a href="/friends" class="mobile-nav-item" data-mob-nav="friends">' + U.ICONS.users + '<span>Friends</span><span id="mob-badge-friends" class="badge-dot hidden">0</span></a>' +
+      '<a href="/messages" class="mobile-nav-item" data-mob-nav="messages">' + U.ICONS.message + '<span>Chat</span><span id="mob-badge-messages" class="badge-dot hidden">0</span></a>' +
+      '<a href="/profile" class="mobile-nav-item" data-mob-nav="profile">' + U.ICONS.user + "<span>Profile</span></a>" +
       "</nav>";
 
     document.getElementById("global-search-form").addEventListener("submit", function (e) {
@@ -668,13 +668,13 @@
 
     rail.innerHTML =
       '<div class="card"><div class="card-header"><h3 class="card-title">People on <span data-site-name>' + U.escapeHtml(cfg.siteName) + "</span></h3>" +
-      '<a href="#explore" class="text-accent" style="font-size:13px;font-weight:600;">See all</a></div>' +
+      '<a href="/explore" class="text-accent" style="font-size:13px;font-weight:600;">See all</a></div>' +
       '<div id="rail-suggested-list" class="text-muted" style="font-size:13px;">Loading people...</div></div>' +
       '<div class="card"><h3 class="card-title" style="margin-bottom:6px;" data-site-name>' + U.escapeHtml(cfg.siteName) + "</h3>" +
       '<p class="text-muted" style="font-size:13px;line-height:1.5;"><span data-site-tagline>' + U.escapeHtml(cfg.tagline) + '</span> Official community hub by <a href="https://klorixtech.com/" target="_blank" rel="noopener" class="text-accent" style="font-weight:600;">KlorixTech</a>.</p>' +
       '<div style="display:flex;gap:12px;margin-top:12px;font-size:12.5px;font-weight:600;flex-wrap:wrap;">' +
-      '<a href="https://klorixtech.com/" target="_blank" rel="noopener" class="text-accent">KlorixTech</a><a href="#settings" class="text-accent">Settings</a><a href="#explore" class="text-accent">Explore</a>' +
-      (session.isAdmin ? '<a href="#admin" class="text-accent">Admin Console</a>' : "") +
+      '<a href="https://klorixtech.com/" target="_blank" rel="noopener" class="text-accent">KlorixTech</a><a href="/settings" class="text-accent">Settings</a><a href="/explore" class="text-accent">Explore</a>' +
+      (session.isAdmin ? '<a href="/admin" class="text-accent">Admin Console</a>' : "") +
       "</div></div>";
 
     try {
@@ -690,12 +690,12 @@
           var isOffAdmin = U.isOfficialAdminUser(u);
           var isVer = U.isVerifiedUser(u);
           return (
-            '<div class="user-row"><a href="#profile?uid=' + encodeURIComponent(u.uid) + '" class="user-row-left">' +
+            '<div class="user-row"><a href="/profile?uid=' + encodeURIComponent(u.uid) + '" class="user-row-left">' +
             U.renderAvatarHtml({ name: u.name, avatarUrl: u.avatarUrl, avatarColor: u.avatarColor, size: "sm", isAdmin: isOffAdmin, isVerified: isVer }) +
             '<div class="user-row-meta"><span class="user-row-name name-with-badge">' + U.escapeHtml(u.name) +
             (isVer ? U.renderVerifiedBadgeHtml(u, "compact") : "") + "</span>" +
             '<span class="user-row-handle">@' + U.escapeHtml(u.username) + "</span></div></a>" +
-            '<a href="#profile?uid=' + encodeURIComponent(u.uid) + '" class="btn btn-secondary btn-sm">View</a></div>'
+            '<a href="/profile?uid=' + encodeURIComponent(u.uid) + '" class="btn btn-secondary btn-sm">View</a></div>'
           );
         })
         .join("");
@@ -755,12 +755,7 @@
     mountActiveShellAndListeners();
     U.showToast("Now logged in as " + targetProfile.name + " (@" + targetProfile.username + ")", "success");
 
-    var nextHash = "#" + (targetRoute || "profile");
-    if (window.location.hash === nextHash) {
-      renderActiveRoute();
-    } else {
-      window.location.hash = nextHash;
-    }
+    U.navigateTo(targetRoute || "profile");
   }
 
   function exitImpersonation(targetRoute) {
@@ -770,12 +765,7 @@
     mountActiveShellAndListeners();
     U.showToast("Returned to Admin account.", "success");
 
-    var nextHash = "#" + (targetRoute || "admin");
-    if (window.location.hash === nextHash) {
-      renderActiveRoute();
-    } else {
-      window.location.hash = nextHash;
-    }
+    U.navigateTo(targetRoute || "admin");
   }
 
   function renderActiveRoute() {
@@ -785,12 +775,12 @@
     var route = parsed.route;
     var params = parsed.params;
 
-    // Signed-out user -> remember deep-link target (e.g. /username or #profile?u=...) then show Auth
+    // Signed-out user -> remember deep-link target (e.g. /username or /profile?u=...) then show Auth
     if (!currentSession) {
       if (route === "profile" && (params.get("u") || params.get("uid"))) {
         try {
           var targetQ = params.get("u") ? ("u=" + encodeURIComponent(params.get("u"))) : ("uid=" + encodeURIComponent(params.get("uid")));
-          sessionStorage.setItem("hmm_post_login_hash", "#profile?" + targetQ);
+          sessionStorage.setItem("hmm_post_login_path", "/profile?" + targetQ);
         } catch (e) {}
       }
       if (route === "register") A.renderAuthView(root, "register");
@@ -801,9 +791,17 @@
 
     var activeSession = getActiveSession();
 
-    // Signed-in user -> route inside App Shell
+    // Signed-in user -> route inside App Shell (and normalize auth URLs cleanly to "/")
     if (!route || route === "login" || route === "register" || route === "forgot") {
       route = "feed";
+      if (
+        (window.location.protocol === "https:" || window.location.protocol === "http:") &&
+        window.history &&
+        typeof window.history.replaceState === "function" &&
+        (window.location.pathname !== "/" || window.location.hash)
+      ) {
+        try { window.history.replaceState(null, "", "/"); } catch (e) {}
+      }
     }
 
     runViewCleanup();
@@ -934,8 +932,8 @@
             {
               siteName: cfg.siteName || "KLORIX",
               tagline: cfg.tagline || "Connect. Share. Belong.",
-              logoUrl: cfg.logoUrl || "assets/icons/logo.svg",
-              faviconUrl: cfg.faviconUrl || "assets/icons/favicon.svg",
+              logoUrl: cfg.logoUrl || "/assets/icons/logo.svg",
+              faviconUrl: cfg.faviconUrl || "/assets/icons/favicon.svg",
               metaDescription: cfg.metaDescription || HMM.siteConfig.DEFAULT.metaDescription,
               metaKeywords: cfg.metaKeywords || HMM.siteConfig.DEFAULT.metaKeywords,
               primaryAdminUid: user.uid,
@@ -1033,13 +1031,16 @@
 
       // Resume deep-linked shared profile URL if user just signed in
       try {
-        var pendingHash = sessionStorage.getItem("hmm_post_login_hash");
-        if (pendingHash) {
+        var pendingPath = sessionStorage.getItem("hmm_post_login_path") || sessionStorage.getItem("hmm_post_login_hash");
+        if (pendingPath) {
+          sessionStorage.removeItem("hmm_post_login_path");
           sessionStorage.removeItem("hmm_post_login_hash");
-          if (window.location.hash !== pendingHash) {
-            window.location.hash = pendingHash;
-            return;
-          }
+          var cleanPending = pendingPath.replace(/^#/, "/");
+          var ppParts = cleanPending.split("?");
+          var ppRoute = (ppParts[0] || "").replace(/^\/+/, "");
+          var ppParams = ppParts[1] ? new URLSearchParams(ppParts[1]) : null;
+          U.navigateTo(ppRoute || "profile", ppParams, { replace: true });
+          return;
         }
       } catch (e) {}
 
@@ -1057,10 +1058,51 @@
     }
   }
 
+  function attachSpaLinkInterceptor() {
+    if (window.location.protocol !== "https:" && window.location.protocol !== "http:") return;
+    document.addEventListener("click", function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var anchor = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!anchor) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      if (anchor.hasAttribute("download")) return;
+
+      var rawHref = (anchor.getAttribute("href") || "").trim();
+      if (!rawHref || rawHref === "#") return;
+      if (/^(mailto:|tel:|javascript:)/i.test(rawHref)) return;
+
+      // Intercept any legacy #route link and turn into clean path URL
+      if (rawHref.charAt(0) === "#") {
+        var hParts = rawHref.slice(1).split("?");
+        var hRoute = hParts[0] || "feed";
+        var hParams = hParts[1] ? new URLSearchParams(hParts[1]) : null;
+        e.preventDefault();
+        U.navigateTo(hRoute, hParams);
+        return;
+      }
+
+      // Intercept same-origin internal clean routes (/, /explore, /friends, /profile?uid=..., etc.)
+      try {
+        var parsedUrl = new URL(anchor.href, window.location.origin);
+        if (parsedUrl.origin !== window.location.origin) return;
+        var pathname = parsedUrl.pathname || "/";
+        // Skip static files/assets/API endpoints
+        if (/^\/(api|assets|css|js)\//i.test(pathname) || /\.(xml|txt|svg|png|jpg|jpeg|webp|ico|json|pdf|apk)$/i.test(pathname)) {
+          return;
+        }
+        e.preventDefault();
+        var seg = pathname.replace(/^\/+|\/+$/g, "").replace(/\.html$/i, "");
+        var qsParams = parsedUrl.search ? new URLSearchParams(parsedUrl.search) : null;
+        U.navigateTo(seg || "feed", qsParams);
+      } catch (err) {}
+    });
+  }
+
   function startApp() {
     U.initTheme();
     HMM.siteConfig.init();
     if (HMM.analytics) HMM.analytics.init();
+    attachSpaLinkInterceptor();
     var root = document.getElementById("app-root");
 
     if (HMM.firebaseLoadError || !HMM.auth) {
@@ -1073,9 +1115,9 @@
       return;
     }
 
-    window.addEventListener("hashchange", function () {
-      renderActiveRoute();
-    });
+    window.addEventListener("hashchange", renderActiveRoute);
+    window.addEventListener("popstate", renderActiveRoute);
+    window.addEventListener("klorix:routechange", renderActiveRoute);
 
     HMM.auth.onAuthStateChanged(function (user) {
       if (!user) {

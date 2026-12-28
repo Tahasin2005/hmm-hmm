@@ -455,7 +455,7 @@
       root.innerHTML =
         '<div class="gate-page">' +
         '<div class="gate-card">' +
-        '<a href="#login" class="auth-gate-brand" aria-label="' + U.escapeHtml(cfg.siteName) + '">' +
+        '<a href="/login" class="auth-gate-brand" aria-label="' + U.escapeHtml(cfg.siteName) + '">' +
         '<img src="' + U.escapeHtml(cfg.logoUrl) + '" alt="' + U.escapeHtml(cfg.siteName) + '" class="auth-gate-logo" data-site-logo />' +
         "</a>" +
         "<h2>Reset your password</h2>" +
@@ -467,7 +467,7 @@
         '<input id="forgot-email" class="form-input" type="email" required autocomplete="email" placeholder="you@example.com" /></div>' +
         '<button type="submit" id="forgot-submit" class="btn btn-primary btn-lg btn-block">Send reset link</button>' +
         "</form>" +
-        '<p class="auth-footer-links">Remembered your password? <a href="#login">Back to Sign in</a></p>' +
+        '<p class="auth-footer-links">Remembered your password? <a href="/login">Back to Sign in</a></p>' +
         "</div></div>";
 
       wireAuthHandlers("forgot");
@@ -495,14 +495,14 @@
         '<input id="login-email" class="form-input" type="email" required autocomplete="email" placeholder="you@example.com" /></div>' +
         '<div class="form-group"><label class="form-label" for="login-password">Password</label>' +
         '<input id="login-password" class="form-input" type="password" required autocomplete="current-password" placeholder="Enter your password" /></div>' +
-        '<a href="#forgot" class="auth-inline-link">Forgot password?</a>' +
+        '<a href="/forgot-password" class="auth-inline-link">Forgot password?</a>' +
         '<button type="submit" id="login-submit" class="btn btn-primary btn-lg btn-block">Sign in</button>' +
         "</form>";
 
     root.innerHTML =
       '<div class="auth-page">' +
       '<section class="auth-hero">' +
-      '<a href="#login" class="auth-hero-brand" aria-label="' + U.escapeHtml(cfg.siteName) + '"><img src="' + U.escapeHtml(cfg.logoUrl) + '" alt="' + U.escapeHtml(cfg.siteName) + '" data-site-logo /></a>' +
+      '<a href="/login" class="auth-hero-brand" aria-label="' + U.escapeHtml(cfg.siteName) + '"><img src="' + U.escapeHtml(cfg.logoUrl) + '" alt="' + U.escapeHtml(cfg.siteName) + '" data-site-logo /></a>' +
       '<div class="auth-hero-content">' +
       "<h1>" + (isRegister ? "Claim your @username today." : U.escapeHtml(cfg.tagline)) + "</h1>" +
       "<p>Join Bangladesh's warm, modern social community. Share daily moments, react with friends, and chat in real time from any phone or computer.</p>" +
@@ -525,8 +525,8 @@
       '<button type="button" id="google-auth-btn" class="btn-google">' + U.ICONS.google + "<span>Continue with Google</span></button>" +
       '<p class="auth-footer-links">' +
       (isRegister
-        ? 'Already have an account? <a href="#login">Sign in</a>'
-        : 'New to ' + U.escapeHtml(cfg.siteName) + '? <a href="#register">Create an account</a>') +
+        ? 'Already have an account? <a href="/login">Sign in</a>'
+        : 'New to ' + U.escapeHtml(cfg.siteName) + '? <a href="/register">Create an account</a>') +
       "</p>" +
       "</div></main></div>";
 

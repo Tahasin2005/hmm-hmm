@@ -34,7 +34,7 @@
         '<div class="card empty-state"><div class="empty-state-icon">' +
         U.ICONS.user +
         '</div><h3>Profile not found</h3><p>This profile may be private or no longer exists.</p>' +
-        '<a href="#feed" class="btn btn-primary btn-sm">Back to Feed</a></div>';
+        '<a href="/" class="btn btn-primary btn-sm">Back to Feed</a></div>';
       return;
     }
 
@@ -731,7 +731,7 @@
           '<div class="empty-state-icon">' + U.ICONS.ban + "</div>" +
           "<h3>This profile is unavailable</h3>" +
           "<p>You don't have access to view this member's profile or posts.</p>" +
-          '<a href="#feed" class="btn btn-primary btn-sm">Back to Home Feed</a></div>';
+          '<a href="/" class="btn btn-primary btn-sm">Back to Home Feed</a></div>';
         renderIntroAndAbout(false, false, true);
         renderProfilePosts();
         return;
@@ -746,7 +746,7 @@
           "<p>@" + U.escapeHtml(targetProfile.username) + " cannot message you or see your posts, and their content is hidden from you.</p>" +
           '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" class="btn btn-primary btn-sm" data-paction="unblock">Unblock User</button>' +
-          '<a href="#feed" class="btn btn-secondary btn-sm">Back to Home Feed</a></div></div>';
+          '<a href="/" class="btn btn-secondary btn-sm">Back to Home Feed</a></div></div>';
         renderIntroAndAbout(false, false, true);
         renderProfilePosts();
         return;
@@ -772,9 +772,9 @@
           shareBtnHtml +
           (ctx.isAdmin
             ? '<button type="button" class="btn btn-outline btn-sm" id="btn-header-post-ann">' + U.ICONS.megaphone + " Announce</button>" +
-              '<a href="#admin" class="btn btn-secondary btn-sm">' + U.ICONS.shield + " Admin</a>"
+              '<a href="/admin" class="btn btn-secondary btn-sm">' + U.ICONS.shield + " Admin</a>"
             : "") +
-          '<a href="#settings" class="btn btn-secondary btn-sm">' + U.ICONS.settings + " Settings</a>";
+          '<a href="/settings" class="btn btn-secondary btn-sm">' + U.ICONS.settings + " Settings</a>";
       } else {
         var isFriend = socialState.friendUids.has(targetProfile.uid);
         var isFollowing = socialState.followingUids.has(targetProfile.uid);
@@ -807,7 +807,7 @@
           adminLoginAsBtn +
           friendBtn +
           followBtn +
-          '<a href="#messages?uid=' + encodeURIComponent(targetProfile.uid) + '" class="btn btn-secondary btn-sm">' + U.ICONS.message + " Message</a>" +
+          '<a href="/messages?uid=' + encodeURIComponent(targetProfile.uid) + '" class="btn btn-secondary btn-sm">' + U.ICONS.message + " Message</a>" +
           shareBtnHtml +
           '<button type="button" class="btn btn-danger-soft btn-sm" data-paction="block" title="Block user">' + U.ICONS.ban + " Block</button>" +
           (!isProfileAdmin

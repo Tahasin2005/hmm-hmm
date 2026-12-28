@@ -692,7 +692,7 @@
               var isAdm = U.isOfficialAdminUser(r);
               var isVer = isAdm || U.isVerifiedUser(r);
               return (
-                '<div class="user-row"><a href="#profile?uid=' + encodeURIComponent(r.userId) + '" class="user-row-left" data-close-modal="1">' +
+                '<div class="user-row"><a href="/profile?uid=' + encodeURIComponent(r.userId) + '" class="user-row-left" data-close-modal="1">' +
                 U.renderAvatarHtml({ name: r.userName, avatarUrl: r.userAvatarUrl, avatarColor: r.userAvatarColor, size: "sm", isAdmin: isAdm, isVerified: isVer }) +
                 '<div class="user-row-meta"><span class="user-row-name">' + U.escapeHtml(r.userName) +
                 (isVer ? " " + U.renderVerifiedBadgeHtml(r, "compact") : "") + "</span>" +
@@ -722,7 +722,9 @@
   }
 
   function openSharePostModal(post, onQuotePost) {
-    var shareUrl = window.location.href.split("#")[0] + "#feed?post=" + encodeURIComponent(post.postId);
+    var shareUrl = U.isFileProtocol()
+      ? window.location.href.split("#")[0] + "#feed?post=" + encodeURIComponent(post.postId)
+      : window.location.origin + "/?post=" + encodeURIComponent(post.postId);
     var rawText =
       post.text ||
       (post.postType === "embed"
@@ -940,13 +942,13 @@
 
       return (
         '<div class="comment-item' + (isReply ? " comment-item-reply" : "") + '">' +
-        '<a href="#profile?uid=' + encodeURIComponent(c.authorId) + '">' +
+        '<a href="/profile?uid=' + encodeURIComponent(c.authorId) + '">' +
         U.renderAvatarHtml({ name: c.authorName, avatarUrl: c.authorAvatarUrl, avatarColor: c.authorAvatarColor, size: "xs", isAdmin: isAdm, isVerified: isVer }) +
         "</a>" +
         '<div class="comment-bubble-wrap">' +
         '<div class="comment-bubble">' +
         '<div class="comment-bubble-top">' +
-        '<a href="#profile?uid=' + encodeURIComponent(c.authorId) + '" class="comment-author">' + U.escapeHtml(c.authorName) +
+        '<a href="/profile?uid=' + encodeURIComponent(c.authorId) + '" class="comment-author">' + U.escapeHtml(c.authorName) +
         (isVer ? " " + U.renderVerifiedBadgeHtml(c, "compact") : "") + "</a>" +
         '<span class="comment-time">' + U.escapeHtml(U.formatRelativeTime(c.createdAt)) + "</span>" +
         "</div>" +
@@ -1066,7 +1068,7 @@
       if (!Array.isArray(taggedUsers) || taggedUsers.length === 0) return "";
       var links = taggedUsers.map(function (tu) {
         return (
-          '<a href="#profile?uid=' + encodeURIComponent(tu.uid) + '" class="tagged-user-link">' +
+          '<a href="/profile?uid=' + encodeURIComponent(tu.uid) + '" class="tagged-user-link">' +
           U.escapeHtml(tu.name || ("@" + tu.username)) + "</a>"
         );
       });
@@ -1166,12 +1168,12 @@
         htmlParts.push(
           '<article class="card post-card ' + (isHighlighted ? "post-card-highlight" : "") + '" data-post-card="' + U.escapeHtml(post.postId) + '">' +
           '<div class="post-header"><div class="post-author">' +
-          '<a href="#profile?uid=' + encodeURIComponent(post.authorId) + '">' +
+          '<a href="/profile?uid=' + encodeURIComponent(post.authorId) + '">' +
           U.renderAvatarHtml({ name: post.authorName, avatarUrl: post.authorAvatarUrl, avatarColor: post.authorAvatarColor, size: "md", isAdmin: isAuthorAdmin, isVerified: isAuthorVerified }) +
           "</a>" +
           '<div class="post-author-meta">' +
           '<div class="post-author-line">' +
-          '<a href="#profile?uid=' + encodeURIComponent(post.authorId) + '" class="post-author-name">' +
+          '<a href="/profile?uid=' + encodeURIComponent(post.authorId) + '" class="post-author-name">' +
           U.escapeHtml(post.authorName) + (isAuthorVerified ? U.renderVerifiedBadgeHtml(post, "compact") : "") + "</a>" +
           taggedLine +
           "</div>" +
@@ -1772,7 +1774,7 @@
       '<div class="fb-composer-bar" id="' + uidPrefix + '_collapsed">' +
       '<button type="button" class="fb-composer-trigger" id="' + uidPrefix + '_trigger">' +
       "What's on your mind, " + U.escapeHtml(firstName) + "?</button>" +
-      '<a href="#profile" class="fb-composer-avatar-link" title="My Profile" aria-label="My Profile">' +
+      '<a href="/profile" class="fb-composer-avatar-link" title="My Profile" aria-label="My Profile">' +
       U.renderAvatarHtml({
         name: ctx.profile.name,
         avatarUrl: ctx.profile.avatarUrl,
@@ -2223,7 +2225,7 @@
               : "") +
             "</div>" +
             '<div class="announcement-author-row">' +
-            '<a href="#profile?uid=' + encodeURIComponent(a.authorId) + '" class="announcement-author-link">' +
+            '<a href="/profile?uid=' + encodeURIComponent(a.authorId) + '" class="announcement-author-link">' +
             U.renderAvatarHtml({
               name: a.authorName,
               avatarUrl: a.authorAvatarUrl,

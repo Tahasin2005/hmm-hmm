@@ -667,7 +667,7 @@
         var uname = m[2].toLowerCase();
         out +=
           escapeHtml(preM) +
-          '<a href="#profile?u=' +
+          '<a href="/profile?u=' +
           encodeURIComponent(uname) +
           '" class="mention-link" data-mention="' +
           escapeHtml(uname) +
@@ -680,7 +680,7 @@
         var rawTag = m[4];
         out +=
           escapeHtml(preH) +
-          '<a href="#explore?q=' +
+          '<a href="/explore?q=' +
           encodeURIComponent("#" + rawTag.toLowerCase()) +
           '" class="hashtag-link" data-hashtag="' +
           escapeHtml(rawTag.toLowerCase()) +
@@ -2106,8 +2106,8 @@
   var DEFAULT_SITE_CONFIG = {
     siteName: "KLORIX",
     tagline: "Connect. Share. Belong.",
-    logoUrl: "assets/icons/logo.svg",
-    faviconUrl: "assets/icons/favicon.svg",
+    logoUrl: "/assets/icons/logo.svg",
+    faviconUrl: "/assets/icons/favicon.svg",
     metaDescription:
       "Join KLORIX Community by KlorixTech to share posts, watch embedded videos, chat in real time, and connect with friends on community.klorixtech.com.",
     metaKeywords:
@@ -2145,12 +2145,19 @@
     } catch (e) {}
   }
 
+  function normalizeLocalAssetUrl(url) {
+    var u = String(url || "").trim();
+    if (!u) return u;
+    if (!isFileProtocol() && u.indexOf("assets/") === 0) return "/" + u;
+    return u;
+  }
+
   function applySiteConfigToDom(cfg) {
     var c = cfg || siteConfigState;
     var siteName = c.siteName || DEFAULT_SITE_CONFIG.siteName;
     var tagline = c.tagline != null ? c.tagline : DEFAULT_SITE_CONFIG.tagline;
-    var logoUrl = c.logoUrl || DEFAULT_SITE_CONFIG.logoUrl;
-    var faviconUrl = c.faviconUrl || DEFAULT_SITE_CONFIG.faviconUrl;
+    var logoUrl = normalizeLocalAssetUrl(c.logoUrl || DEFAULT_SITE_CONFIG.logoUrl);
+    var faviconUrl = normalizeLocalAssetUrl(c.faviconUrl || DEFAULT_SITE_CONFIG.faviconUrl);
     var desc = c.metaDescription || DEFAULT_SITE_CONFIG.metaDescription;
     var keywords = c.metaKeywords || DEFAULT_SITE_CONFIG.metaKeywords;
 
@@ -2500,32 +2507,106 @@
     return applyTheme(getCurrentTheme());
   }
 
-  // Hash & Clean Username Path Router Helpers
+  // Clean History API & Legacy Hash Router Helpers
   var RESERVED_ROUTES = {
     feed: true, explore: true, friends: true, messages: true, notifications: true,
     profile: true, settings: true, admin: true, inspect: true, login: true,
-    register: true, forgot: true, index: true,
+    register: true, forgot: true, "forgot-password": true, index: true,
   };
 
-  function parseRoute() {
-    var rawHash = (window.location.hash || "").replace(/^#\/?/, "");
-    var parts = rawHash.split("?");
-    var route = (parts[0] || "").trim().toLowerCase();
-    var params = new URLSearchParams(parts[1] || window.location.search || "");
+  function canUseHistoryRouter() {
+    return (
+      typeof window !== "undefined" &&
+      window.history &&
+      typeof window.history.pushState === "function" &&
+      (window.location.protocol === "https:" || window.location.protocol === "http:")
+    );
+  }
 
-    // Support #@username or #username shortcut
-    if (route && route.charAt(0) === "@") {
-      var hUser = normalizeUsername(route.slice(1));
-      if (hUser && !validateUsername(hUser)) {
-        params.set("u", hUser);
-        return { route: "profile", params: params };
+  function buildRouteUrl(route, paramsObj) {
+    var cleanRoute = String(route || "").replace(/^[#\/]+/, "").replace(/\.html$/i, "").toLowerCase();
+    if (cleanRoute === "forgot") cleanRoute = "forgot-password";
+
+    var qs = "";
+    if (paramsObj) {
+      if (paramsObj instanceof URLSearchParams) {
+        qs = paramsObj.toString();
+      } else {
+        var sp = new URLSearchParams();
+        Object.keys(paramsObj).forEach(function (k) {
+          if (paramsObj[k] != null && paramsObj[k] !== "") sp.set(k, paramsObj[k]);
+        });
+        qs = sp.toString();
       }
     }
 
-    // Support direct clean URL path: https://community.klorixtech.com/<username> or /@<username>
-    if (!route && typeof window !== "undefined" && window.location && window.location.pathname) {
+    if (canUseHistoryRouter()) {
+      var basePath = !cleanRoute || cleanRoute === "feed" || cleanRoute === "index" ? "/" : "/" + cleanRoute;
+      return basePath + (qs ? "?" + qs : "");
+    }
+    var hashPath = "#" + (cleanRoute || "feed");
+    return hashPath + (qs ? "?" + qs : "");
+  }
+
+  function parseRoute() {
+    var rawHash = (window.location.hash || "").replace(/^#\/?/, "");
+    var params = new URLSearchParams(window.location.search || "");
+    var route = "";
+
+    // 1. Legacy #hash support — parse and cleanly strip '#' from the URL bar on HTTP/HTTPS
+    if (rawHash) {
+      var hParts = rawHash.split("?");
+      var hRoute = (hParts[0] || "").trim().toLowerCase();
+      if (hParts[1]) {
+        var hParams = new URLSearchParams(hParts[1]);
+        hParams.forEach(function (val, key) { params.set(key, val); });
+      }
+      if (hRoute && hRoute.charAt(0) === "@") {
+        var hUser = normalizeUsername(hRoute.slice(1));
+        if (hUser && !validateUsername(hUser)) {
+          params.set("u", hUser);
+          route = "profile";
+        }
+      } else {
+        route = hRoute === "forgot-password" ? "forgot" : hRoute;
+      }
+
+      if (canUseHistoryRouter()) {
+        try {
+          var upgraded = buildRouteUrl(route || "feed", params);
+          window.history.replaceState(null, "", upgraded);
+        } catch (e) {}
+      }
+      return { route: route, params: params };
+    }
+
+    // 2. Clean pathname routing: /, /explore, /friends, /messages, /profile, /settings, /admin, /<username>
+    if (typeof window !== "undefined" && window.location && window.location.pathname) {
       var seg = window.location.pathname.replace(/^\/+|\/+$/g, "");
-      if (seg && seg.indexOf("/") === -1 && seg.indexOf(".") === -1) {
+      var segNoExt = seg.replace(/\.html$/i, "").toLowerCase();
+
+      if (!segNoExt || segNoExt === "index" || segNoExt === "feed") {
+        route = "feed";
+        if (canUseHistoryRouter() && (segNoExt === "index" || segNoExt === "feed")) {
+          try {
+            window.history.replaceState(null, "", "/" + (params.toString() ? "?" + params.toString() : ""));
+          } catch (e) {}
+        }
+        return { route: route, params: params };
+      }
+
+      if (RESERVED_ROUTES[segNoExt]) {
+        route = segNoExt === "forgot-password" ? "forgot" : segNoExt;
+        if (canUseHistoryRouter() && /\.html$/i.test(seg)) {
+          try {
+            window.history.replaceState(null, "", buildRouteUrl(route, params));
+          } catch (e) {}
+        }
+        return { route: route, params: params };
+      }
+
+      // Direct clean profile URL: https://community.klorixtech.com/<username> or /@<username>
+      if (seg.indexOf("/") === -1 && seg.indexOf(".") === -1) {
         var cleanSeg = normalizeUsername(seg.replace(/^@/, ""));
         if (cleanSeg && !RESERVED_ROUTES[cleanSeg] && !validateUsername(cleanSeg)) {
           params.set("u", cleanSeg);
@@ -2537,20 +2618,25 @@
     return { route: route, params: params };
   }
 
-  function navigateTo(route, paramsObj) {
-    var hash = "#" + route;
-    if (paramsObj) {
-      var sp = new URLSearchParams();
-      Object.keys(paramsObj).forEach(function (k) {
-        if (paramsObj[k] != null && paramsObj[k] !== "") sp.set(k, paramsObj[k]);
-      });
-      var qs = sp.toString();
-      if (qs) hash += "?" + qs;
+  function navigateTo(route, paramsObj, opts) {
+    var targetUrl = buildRouteUrl(route, paramsObj);
+    if (canUseHistoryRouter()) {
+      var currentFull = window.location.pathname + window.location.search;
+      if (currentFull !== targetUrl || window.location.hash) {
+        if (opts && opts.replace) {
+          window.history.replaceState(null, "", targetUrl);
+        } else {
+          window.history.pushState(null, "", targetUrl);
+        }
+      }
+      window.dispatchEvent(new Event("klorix:routechange"));
+      return;
     }
-    if (window.location.hash === hash) {
+
+    if (window.location.hash === targetUrl) {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     } else {
-      window.location.hash = hash;
+      window.location.hash = targetUrl;
     }
   }
 
@@ -2932,9 +3018,9 @@
       );
 
       // 4. Stop playback cleanly on route navigation
-      window.addEventListener("hashchange", function () {
-        stopAll();
-      });
+      window.addEventListener("hashchange", stopAll);
+      window.addEventListener("popstate", stopAll);
+      window.addEventListener("klorix:routechange", stopAll);
     }
 
     return {
@@ -3087,10 +3173,11 @@
     }
 
     function getCurrentPageLabel() {
-      var hash = (window.location.hash || "").split("?")[0];
-      if (hash && hash !== "#") return sanitizeText(hash, 100);
       var path = window.location.pathname || "/";
-      return sanitizeText(path, 100) || "/";
+      if (path && path !== "/" && path !== "/index.html") return sanitizeText(path, 100);
+      var hash = (window.location.hash || "").split("?")[0];
+      if (hash && hash !== "#") return sanitizeText(hash.replace(/^#/, "/"), 100);
+      return "/";
     }
 
     function getSessionId() {
@@ -3163,7 +3250,7 @@
       });
 
       // Keep live visitor's current page updated on navigation
-      window.addEventListener("hashchange", function () {
+      function syncLivePage() {
         if (!activeLiveRef) return;
         try {
           activeLiveRef.update({
@@ -3172,7 +3259,10 @@
             isAuth: Boolean(HMM.auth && HMM.auth.currentUser),
           }).catch(function () {});
         } catch (e) {}
-      });
+      }
+      window.addEventListener("hashchange", syncLivePage);
+      window.addEventListener("popstate", syncLivePage);
+      window.addEventListener("klorix:routechange", syncLivePage);
     }
 
     function parseGoogleVerificationInput(rawInput) {
@@ -3286,6 +3376,7 @@
     applyTheme: applyTheme,
     toggleTheme: toggleTheme,
     initTheme: initTheme,
+    buildRouteUrl: buildRouteUrl,
     parseRoute: parseRoute,
     navigateTo: navigateTo,
     showToast: showToast,

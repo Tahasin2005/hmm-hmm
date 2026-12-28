@@ -65,7 +65,7 @@
 
           var friendBtn = "";
           if (isFriend) {
-            friendBtn = '<a href="#messages?uid=' + encodeURIComponent(u.uid) + '" class="btn btn-primary btn-sm">Message</a>';
+            friendBtn = '<a href="/messages?uid=' + encodeURIComponent(u.uid) + '" class="btn btn-primary btn-sm">Message</a>';
           } else if (isSent) {
             friendBtn = '<button type="button" class="btn btn-secondary btn-sm" data-eaction="cancel" data-uid="' + U.escapeHtml(u.uid) + '">Requested</button>';
           } else if (u.friendRequestPref !== "none") {
@@ -76,7 +76,7 @@
           var isVer = isOffAdmin || U.isVerifiedUser(u);
           return (
             '<div class="person-card">' +
-            '<a href="#profile?uid=' + encodeURIComponent(u.uid) + '" class="person-card-top">' +
+            '<a href="/profile?uid=' + encodeURIComponent(u.uid) + '" class="person-card-top">' +
             U.renderAvatarHtml({ name: u.name, avatarUrl: u.avatarUrl, avatarColor: u.avatarColor, size: "md", isAdmin: isOffAdmin, isVerified: isVer }) +
             '<div class="user-row-meta"><span class="user-row-name name-with-badge">' + U.escapeHtml(u.name) +
             (isVer ? U.renderVerifiedBadgeHtml(u, "compact") : "") + "</span>" +

@@ -13,6 +13,10 @@
     {
       "source": "/(google[a-zA-Z0-9]+\\.html)",
       "destination": "/api/verify?file=$1"
+    },
+    {
+      "source": "/((?!api/|assets/|css/|js/|.*\\.[a-zA-Z0-9]+$).*)",
+      "destination": "/index.html"
     }
   ]
 }

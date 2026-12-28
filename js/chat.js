@@ -673,7 +673,7 @@
           return (
             '<div class="msg-row ' + (mine ? "mine" : "theirs") + '">' +
             (senderLabel
-              ? '<a href="#profile?uid=' + encodeURIComponent(m.senderId) + '" class="msg-sender-name">' + U.escapeHtml(senderLabel) + "</a>"
+              ? '<a href="/profile?uid=' + encodeURIComponent(m.senderId) + '" class="msg-sender-name">' + U.escapeHtml(senderLabel) + "</a>"
               : "") +
             '<div class="msg-bubble-row">' +
             '<div class="msg-bubble">' + U.linkifyText(m.text) + "</div>" +
@@ -824,17 +824,17 @@
       mainPaneEl.innerHTML =
         '<div class="chat-main-header"><div class="chat-main-user">' +
         '<button type="button" class="icon-btn chat-back-btn" id="chat-mobile-back" aria-label="Back to chats">' + U.ICONS.back + "</button>" +
-        '<a href="#profile?uid=' + encodeURIComponent(recipientProfile.uid) + '">' +
+        '<a href="/profile?uid=' + encodeURIComponent(recipientProfile.uid) + '">' +
         U.renderAvatarHtml({ name: recipientProfile.name, avatarUrl: recipientProfile.avatarUrl, avatarColor: recipientProfile.avatarColor, size: "sm", isAdmin: isAdm, isVerified: isVer }) +
         '</a><div style="min-width:0;">' +
-        '<a href="#profile?uid=' + encodeURIComponent(recipientProfile.uid) + '" class="user-row-name name-with-badge">' +
+        '<a href="/profile?uid=' + encodeURIComponent(recipientProfile.uid) + '" class="user-row-name name-with-badge">' +
         U.escapeHtml(recipientProfile.name) + (isVer ? " " + U.renderVerifiedBadgeHtml(recipientProfile, "compact") : "") + "</a>" +
         '<div id="chat-active-presence" style="font-size:12px;color:var(--text-muted);">Checking status...</div></div></div>' +
         '<div class="chat-main-actions">' +
         '<button type="button" id="btn-chat-delete" class="btn btn-danger-soft btn-sm" title="Delete chat">' + U.ICONS.trash + "<span>Delete</span></button>" +
         '<button type="button" id="btn-chat-block-toggle" class="btn ' + (iBlocked ? "btn-secondary" : "btn-danger-soft") + ' btn-sm">' +
         U.ICONS.ban + "<span>" + (iBlocked ? "Unblock" : "Block") + "</span></button>" +
-        '<a href="#profile?uid=' + encodeURIComponent(recipientProfile.uid) + '" class="btn btn-secondary btn-sm">Profile</a>' +
+        '<a href="/profile?uid=' + encodeURIComponent(recipientProfile.uid) + '" class="btn btn-secondary btn-sm">Profile</a>' +
         "</div></div>" +
         '<div class="chat-messages-scroll" id="chat-messages-scroll"><div class="chat-empty-pane"><div class="spinner"></div></div></div>' +
         '<div id="chat-composer-slot"></div>';
@@ -956,12 +956,12 @@
             .map(function (uid) {
               var n = names[uid] || "KLORIX Member";
               return (
-                '<div class="user-row"><a href="#profile?uid=' + encodeURIComponent(uid) + '" class="user-row-left" data-close-m="1">' +
+                '<div class="user-row"><a href="/profile?uid=' + encodeURIComponent(uid) + '" class="user-row-left" data-close-m="1">' +
                 U.renderAvatarHtml({ name: n, avatarColor: U.pickAvatarColor(uid), size: "sm" }) +
                 '<div class="user-row-meta"><span class="user-row-name">' + U.escapeHtml(n) +
                 (uid === ctx.user.uid ? ' <span class="text-muted" style="font-weight:500;">(You)</span>' : "") +
                 "</span></div></a>" +
-                '<a href="#profile?uid=' + encodeURIComponent(uid) + '" class="btn btn-secondary btn-sm" data-close-m="1">Profile</a></div>'
+                '<a href="/profile?uid=' + encodeURIComponent(uid) + '" class="btn btn-secondary btn-sm" data-close-m="1">Profile</a></div>'
               );
             })
             .join("") +

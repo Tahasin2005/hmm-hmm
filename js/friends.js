@@ -331,7 +331,7 @@
       '<div class="page-header">' +
       '<div><h1 class="page-title">Friends &amp; Network</h1>' +
       '<p class="page-subtitle">Manage your friendships, incoming requests, and follows.</p></div>' +
-      '<a href="#explore" class="btn btn-primary btn-sm">Find people</a>' +
+      '<a href="/explore" class="btn btn-primary btn-sm">Find people</a>' +
       "</div>" +
       '<div class="card" style="padding-bottom:0;">' +
       '<div class="tabs" id="friends-tabs">' +
@@ -410,7 +410,7 @@
           var actions = "";
           if (activeTab === "friends") {
             actions =
-              '<a href="#messages?uid=' + encodeURIComponent(u.uid) + '" class="btn btn-primary btn-sm">Message</a>' +
+              '<a href="/messages?uid=' + encodeURIComponent(u.uid) + '" class="btn btn-primary btn-sm">Message</a>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-action="unfriend" data-uid="' + U.escapeHtml(u.uid) + '">Remove</button>';
           } else if (activeTab === "incoming") {
             actions =
@@ -433,7 +433,7 @@
           var isVer = isOffAdmin || U.isVerifiedUser(u);
           return (
             '<div class="user-row">' +
-            '<a href="#profile?uid=' + encodeURIComponent(u.uid) + '" class="user-row-left">' +
+            '<a href="/profile?uid=' + encodeURIComponent(u.uid) + '" class="user-row-left">' +
             U.renderAvatarHtml({ name: u.name, avatarUrl: u.avatarUrl, avatarColor: u.avatarColor, size: "md", isAdmin: isOffAdmin, isVerified: isVer }) +
             '<div class="user-row-meta"><span class="user-row-name name-with-badge">' + U.escapeHtml(u.name) +
             (isVer ? U.renderVerifiedBadgeHtml(u, "compact") : "") + "</span>" +

@@ -39,17 +39,17 @@ module.exports = async function handler(req, res) {
     "    <priority>1.0</priority>\n" +
     "  </url>\n" +
     "  <url>\n" +
-    "    <loc>" + origin + "/explore.html</loc>\n" +
+    "    <loc>" + origin + "/explore</loc>\n" +
     "    <changefreq>daily</changefreq>\n" +
     "    <priority>0.8</priority>\n" +
     "  </url>\n" +
     "  <url>\n" +
-    "    <loc>" + origin + "/register.html</loc>\n" +
+    "    <loc>" + origin + "/register</loc>\n" +
     "    <changefreq>monthly</changefreq>\n" +
     "    <priority>0.7</priority>\n" +
     "  </url>\n" +
     "  <url>\n" +
-    "    <loc>" + origin + "/login.html</loc>\n" +
+    "    <loc>" + origin + "/login</loc>\n" +
     "    <changefreq>monthly</changefreq>\n" +
     "    <priority>0.6</priority>\n" +
     "  </url>\n" +
