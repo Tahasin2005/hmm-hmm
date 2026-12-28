@@ -1,12 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="KLORIX">
   <defs>
-    <linearGradient id="kFavBg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F172A"/>
-      <stop offset="55%" stop-color="#006A4E"/>
-      <stop offset="100%" stop-color="#0EA5E9"/>
+    <linearGradient id="favBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#071526"/>
+      <stop offset="100%" stop-color="#0D2847"/>
+    </linearGradient>
+    <linearGradient id="favSilver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#DCE4EE"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="favBlueTop" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="60%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+    <linearGradient id="favBlueBot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E6BA8"/>
+      <stop offset="55%" stop-color="#073B66"/>
+      <stop offset="100%" stop-color="#062847"/>
     </linearGradient>
   </defs>
-  <rect width="32" height="32" rx="8" fill="url(#kFavBg)"/>
-  <path d="M8.5 8H13V24H8.5V8Z" fill="#FFFFFF"/>
-  <path d="M23.5 8L15 16L24 24H18.4L12.5 18V13.8L18.1 8H23.5Z" fill="#38BDF8"/>
+  <rect width="64" height="64" rx="15" fill="url(#favBg)"/>
+  <!-- Left silver K stem with diagonal slash -->
+  <polygon points="12,11 26.5,11 26.5,31.5 12,47" fill="url(#favSilver)"/>
+  <polygon points="13.5,53 26.5,38.5 26.5,53" fill="#CBD5E1"/>
+  <!-- Thin silver accent -->
+  <polygon points="28.5,24 38,11 40.5,11 28.5,27.5" fill="#E2E8F0"/>
+  <!-- Right faceted cyan/deep-blue K chevron -->
+  <polygon points="42.5,11 53.5,11 39.2,32 28.5,32" fill="url(#favBlueTop)"/>
+  <polygon points="28.5,32 39.2,32 53.5,53 39.8,53 28.5,36.5" fill="url(#favBlueBot)"/>
+  <line x1="28.5" y1="32" x2="39.2" y2="32" stroke="#7DD3FC" stroke-width="1" opacity="0.6"/>
 </svg>

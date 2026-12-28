@@ -1,24 +1,47 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
   <defs>
     <linearGradient id="ogBg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#09151A"/>
-      <stop offset="52%" stop-color="#005A43"/>
-      <stop offset="100%" stop-color="#073A52"/>
+      <stop offset="0%" stop-color="#061221"/>
+      <stop offset="52%" stop-color="#0A2847"/>
+      <stop offset="100%" stop-color="#063B59"/>
     </linearGradient>
-    <linearGradient id="kStroke" x1="150" y1="205" x2="225" y2="305" gradientUnits="userSpaceOnUse">
+    <linearGradient id="ogSilver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#DCE4EE"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="ogCyanTop" x1="1" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#34D399"/>
+      <stop offset="55%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+    <linearGradient id="ogCyanBot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E6BA8"/>
+      <stop offset="60%" stop-color="#073B66"/>
+      <stop offset="100%" stop-color="#042442"/>
+    </linearGradient>
+    <linearGradient id="ogRix" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#ogBg)"/>
-  <circle cx="1040" cy="115" r="240" fill="#10B981" fill-opacity="0.14"/>
-  <circle cx="160" cy="540" r="210" fill="#38BDF8" fill-opacity="0.12"/>
-  <rect x="108" y="184" width="132" height="132" rx="32" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
-  <path d="M142 214H160V286H142V214Z" fill="#FFFFFF"/>
-  <path d="M206 214L170 249L208 286H184L159 260V240L183 214H206Z" fill="url(#kStroke)"/>
-  <text x="276" y="252" fill="#FFFFFF" font-family="DejaVu Sans, Arial, sans-serif" font-size="82" font-weight="700" letter-spacing="2">KLORIX</text>
-  <text x="278" y="308" fill="#BAE6FD" font-family="DejaVu Sans, Arial, sans-serif" font-size="32" font-weight="600">Connect. Share. Belong.</text>
-  <text x="108" y="408" fill="#D1FAE5" font-family="DejaVu Sans, Arial, sans-serif" font-size="27">KLORIX Community — Real-time social feed, group chat, reactions &amp; video embeds.</text>
-  <rect x="108" y="458" width="380" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.12"/>
-  <text x="136" y="490" fill="#FFFFFF" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="600">klorixcommunity.vercel.app</text>
+  <circle cx="1050" cy="110" r="260" fill="#0EA5E9" fill-opacity="0.16"/>
+  <circle cx="150" cy="545" r="220" fill="#38BDF8" fill-opacity="0.12"/>
+  <rect x="96" y="148" width="164" height="164" rx="34" fill="#FFFFFF" fill-opacity="0.08" stroke="#38BDF8" stroke-opacity="0.32" stroke-width="2"/>
+  <!-- Faceted KLORIX K emblem inside badge -->
+  <g transform="translate(114, 166) scale(2.0)">
+    <polygon points="10,8 26,8 26,31 10,49" fill="url(#ogSilver)"/>
+    <polygon points="11.5,56 26,40 26,56" fill="#CBD5E1"/>
+    <polygon points="28,23 39,8 42,8 28,27" fill="#E2E8F0"/>
+    <polygon points="44,8 56,8 40,32 28,32" fill="url(#ogCyanTop)"/>
+    <polygon points="28,32 40,32 56,56 41,56 28,37" fill="url(#ogCyanBot)"/>
+  </g>
+  <text x="296" y="232" fill="#FFFFFF" font-family="DejaVu Sans, Arial, sans-serif" font-size="84" font-weight="700" letter-spacing="3">KLORIX</text>
+  <text x="298" y="286" fill="#38BDF8" font-family="DejaVu Sans, Arial, sans-serif" font-size="34" font-weight="700" letter-spacing="8">COMMUNITY</text>
+  <text x="298" y="330" fill="#BAE6FD" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="600">by KlorixTech · Connect. Share. Belong.</text>
+  <text x="96" y="422" fill="#E0F2FE" font-family="DejaVu Sans, Arial, sans-serif" font-size="26">Real-time social feed, group chat, reactions &amp; video embeds.</text>
+  <rect x="96" y="468" width="415" height="52" rx="26" fill="#FFFFFF" fill-opacity="0.12" stroke="#38BDF8" stroke-opacity="0.3" stroke-width="1.5"/>
+  <text x="128" y="502" fill="#FFFFFF" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="600">community.klorixtech.com</text>
 </svg>

@@ -1,15 +1,18 @@
 User-agent: *
-
 Disallow: /admin/
+Disallow: /admin.html
 Disallow: /settings/
+Disallow: /settings.html
 Disallow: /messages/
-Disallow: /login/
+Disallow: /messages.html
+Disallow: /notifications.html
+Disallow: /forgot-password.html
 Disallow: /api/
 
-
 Allow: /
-Allow: /posts/
-Allow: /profile/
+Allow: /explore.html
+Allow: /login.html
+Allow: /register.html
+Allow: /assets/
 
-
-Sitemap: https://klorixcommunity.vercel.app/sitemap.xml
+Sitemap: https://community.klorixtech.com/sitemap.xml

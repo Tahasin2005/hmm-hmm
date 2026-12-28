@@ -671,9 +671,9 @@
       '<a href="#explore" class="text-accent" style="font-size:13px;font-weight:600;">See all</a></div>' +
       '<div id="rail-suggested-list" class="text-muted" style="font-size:13px;">Loading people...</div></div>' +
       '<div class="card"><h3 class="card-title" style="margin-bottom:6px;" data-site-name>' + U.escapeHtml(cfg.siteName) + "</h3>" +
-      '<p class="text-muted" style="font-size:13px;line-height:1.5;"><span data-site-tagline>' + U.escapeHtml(cfg.tagline) + "</span> A modern Bangladeshi social network powered directly by Firebase.</p>" +
+      '<p class="text-muted" style="font-size:13px;line-height:1.5;"><span data-site-tagline>' + U.escapeHtml(cfg.tagline) + '</span> Official community hub by <a href="https://klorixtech.com/" target="_blank" rel="noopener" class="text-accent" style="font-weight:600;">KlorixTech</a>.</p>' +
       '<div style="display:flex;gap:12px;margin-top:12px;font-size:12.5px;font-weight:600;flex-wrap:wrap;">' +
-      '<a href="#settings" class="text-accent">Settings</a><a href="#explore" class="text-accent">Explore</a>' +
+      '<a href="https://klorixtech.com/" target="_blank" rel="noopener" class="text-accent">KlorixTech</a><a href="#settings" class="text-accent">Settings</a><a href="#explore" class="text-accent">Explore</a>' +
       (session.isAdmin ? '<a href="#admin" class="text-accent">Admin Console</a>' : "") +
       "</div></div>";
 
@@ -1060,6 +1060,7 @@
   function startApp() {
     U.initTheme();
     HMM.siteConfig.init();
+    if (HMM.analytics) HMM.analytics.init();
     var root = document.getElementById("app-root");
 
     if (HMM.firebaseLoadError || !HMM.auth) {

@@ -8,7 +8,7 @@
   "use strict";
 
   var BOOTSTRAPPED_ADMIN_EMAIL = "tahasinahammed58@gmail.com";
-  var CANONICAL_HOST = "klorixcommunity.vercel.app";
+  var CANONICAL_HOST = "community.klorixtech.com";
 
   var LIMITS = {
     NAME_MIN: 1,
@@ -1246,7 +1246,7 @@
     try {
       var u = new URL(url);
       var host = u.hostname.replace(/^www\./, "").toLowerCase();
-      if (host === CANONICAL_HOST) return true;
+      if (host === CANONICAL_HOST || host === "klorixcommunity.vercel.app") return true;
       if (
         window.location &&
         (window.location.protocol === "https:" || window.location.protocol === "http:") &&
@@ -2109,10 +2109,13 @@
     logoUrl: "assets/icons/logo.svg",
     faviconUrl: "assets/icons/favicon.svg",
     metaDescription:
-      "KLORIX (KLORIX Community) — Connect. Share. Belong. A modern social network for real-time conversations, community posts, embedded videos, and meaningful connections.",
+      "Join KLORIX Community by KlorixTech to share posts, watch embedded videos, chat in real time, and connect with friends on community.klorixtech.com.",
     metaKeywords:
-      "KLORIX, KLORIX Community, social network, community, real-time chat, group chat, video sharing, social media",
+      "KLORIX, KlorixTech, KLORIX Community, KlorixTech Community, community.klorixtech.com, klorixtech.com, Clorix, ClorixTech, social network, community platform, real-time chat, group chat, video sharing",
     mobileAppUrl: "https://drive.google.com/file/d/148Ec5ys-pAD8mkP-7TwXfl6kyidHZR1B/view",
+    siteUrl: "https://community.klorixtech.com",
+    googleSiteVerification: "",
+    googleVerifyFile: "googlec18b4a09197a7a63.html",
     primaryAdminUid: "",
   };
 
@@ -2151,7 +2154,13 @@
     var desc = c.metaDescription || DEFAULT_SITE_CONFIG.metaDescription;
     var keywords = c.metaKeywords || DEFAULT_SITE_CONFIG.metaKeywords;
 
-    document.title = siteName + (tagline ? " — " + tagline : "");
+    var seoTitle =
+      siteName === "KLORIX"
+        ? "KLORIX Community by KlorixTech" + (tagline ? " — " + tagline : "")
+        : siteName + (tagline ? " — " + tagline : "");
+    var seoSiteName = siteName === "KLORIX" ? "KLORIX Community — KlorixTech" : siteName;
+
+    document.title = seoTitle;
 
     var fav = document.getElementById("dynamic-favicon") || document.querySelector('link[rel="icon"]');
     if (!fav) {
@@ -2178,9 +2187,23 @@
     }
     setMeta('meta[name="description"]', "name", "description", desc);
     setMeta('meta[name="keywords"]', "name", "keywords", keywords);
-    setMeta('meta[property="og:site_name"]', "property", "og:site_name", siteName);
-    setMeta('meta[property="og:title"]', "property", "og:title", siteName + (tagline ? " — " + tagline : ""));
+    setMeta('meta[property="og:site_name"]', "property", "og:site_name", seoSiteName);
+    setMeta('meta[property="og:title"]', "property", "og:title", seoTitle);
     setMeta('meta[property="og:description"]', "property", "og:description", desc);
+    setMeta('meta[name="twitter:title"]', "name", "twitter:title", seoTitle);
+    setMeta('meta[name="twitter:description"]', "name", "twitter:description", desc);
+
+    var gscToken = String(c.googleSiteVerification || "").trim();
+    if (gscToken) {
+      setMeta('meta[name="google-site-verification"]', "name", "google-site-verification", gscToken);
+    }
+
+    var cleanSiteUrl = String(c.siteUrl || DEFAULT_SITE_CONFIG.siteUrl || "").trim().replace(/\/+$/, "");
+    if (/^https?:\/\//i.test(cleanSiteUrl)) {
+      var canonicalEl = document.querySelector('link[rel="canonical"]');
+      if (canonicalEl) canonicalEl.setAttribute("href", cleanSiteUrl + "/");
+      setMeta('meta[property="og:url"]', "property", "og:url", cleanSiteUrl + "/");
+    }
 
     document.querySelectorAll("[data-site-logo]").forEach(function (img) {
       img.src = logoUrl;
@@ -2499,7 +2522,7 @@
       }
     }
 
-    // Support direct clean URL path: https://klorixcommunity.vercel.app/<username> or /@<username>
+    // Support direct clean URL path: https://community.klorixtech.com/<username> or /@<username>
     if (!route && typeof window !== "undefined" && window.location && window.location.pathname) {
       var seg = window.location.pathname.replace(/^\/+|\/+$/g, "");
       if (seg && seg.indexOf("/") === -1 && seg.indexOf(".") === -1) {
@@ -2918,6 +2941,270 @@
       activate: activate,
       stopElement: stopElement,
       stopAll: stopAll,
+    };
+  })();
+
+  // ============================================================================
+  // REAL-TIME TRAFFIC, REFERRER & LOCATION ANALYTICS (Firebase RTDB)
+  // ============================================================================
+  HMM.analytics = (function () {
+    var SESSION_ID_KEY = "klorix_analytics_sid";
+    var VISIT_LOGGED_KEY = "klorix_analytics_logged";
+    var GEO_CACHE_KEY = "klorix_analytics_geo";
+    var initialized = false;
+    var activeSessionId = "";
+    var activeLiveRef = null;
+
+    var TZ_COUNTRY_MAP = {
+      "Asia/Dhaka": { country: "Bangladesh", city: "Dhaka" },
+      "Asia/Dacca": { country: "Bangladesh", city: "Dhaka" },
+      "Asia/Kolkata": { country: "India", city: "Kolkata" },
+      "Asia/Calcutta": { country: "India", city: "Kolkata" },
+      "Asia/Karachi": { country: "Pakistan", city: "Karachi" },
+      "Asia/Kathmandu": { country: "Nepal", city: "Kathmandu" },
+      "Asia/Riyadh": { country: "Saudi Arabia", city: "Riyadh" },
+      "Asia/Dubai": { country: "United Arab Emirates", city: "Dubai" },
+      "Asia/Qatar": { country: "Qatar", city: "Doha" },
+      "Asia/Kuwait": { country: "Kuwait", city: "Kuwait City" },
+      "Asia/Muscat": { country: "Oman", city: "Muscat" },
+      "Asia/Kuala_Lumpur": { country: "Malaysia", city: "Kuala Lumpur" },
+      "Asia/Singapore": { country: "Singapore", city: "Singapore" },
+      "Asia/Jakarta": { country: "Indonesia", city: "Jakarta" },
+      "Asia/Tokyo": { country: "Japan", city: "Tokyo" },
+      "Asia/Seoul": { country: "South Korea", city: "Seoul" },
+      "Europe/London": { country: "United Kingdom", city: "London" },
+      "Europe/Rome": { country: "Italy", city: "Rome" },
+      "Europe/Paris": { country: "France", city: "Paris" },
+      "Europe/Berlin": { country: "Germany", city: "Berlin" },
+      "America/New_York": { country: "United States", city: "New York" },
+      "America/Los_Angeles": { country: "United States", city: "Los Angeles" },
+      "America/Chicago": { country: "United States", city: "Chicago" },
+      "America/Toronto": { country: "Canada", city: "Toronto" },
+      "Australia/Sydney": { country: "Australia", city: "Sydney" },
+    };
+
+    function getTimezoneFallbackGeo() {
+      try {
+        var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+        if (TZ_COUNTRY_MAP[tz]) return TZ_COUNTRY_MAP[tz];
+        if (tz && tz.indexOf("/") !== -1) {
+          var parts = tz.split("/");
+          return {
+            country: parts[0].replace(/_/g, " "),
+            city: parts[parts.length - 1].replace(/_/g, " "),
+          };
+        }
+      } catch (e) {}
+      return { country: "Unknown", city: "" };
+    }
+
+    async function detectVisitorGeo() {
+      try {
+        var cached = sessionStorage.getItem(GEO_CACHE_KEY);
+        if (cached) {
+          var parsed = JSON.parse(cached);
+          if (parsed && parsed.country) return parsed;
+        }
+      } catch (e) {}
+
+      var fallback = getTimezoneFallbackGeo();
+      if (typeof fetch !== "function" || isFileProtocol()) return fallback;
+
+      try {
+        var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
+        var res = await fetch("https://ipwho.is/?fields=success,country,city", {
+          signal: ctrl ? ctrl.signal : undefined,
+        });
+        if (timer) clearTimeout(timer);
+        if (res && res.ok) {
+          var json = await res.json();
+          if (json && json.success !== false && json.country) {
+            var geo = {
+              country: sanitizeText(String(json.country), 60) || fallback.country,
+              city: sanitizeText(String(json.city || ""), 60) || fallback.city,
+            };
+            try { sessionStorage.setItem(GEO_CACHE_KEY, JSON.stringify(geo)); } catch (e) {}
+            return geo;
+          }
+        }
+      } catch (e) {}
+      return fallback;
+    }
+
+    function detectDeviceType() {
+      var ua = (navigator.userAgent || "").toLowerCase();
+      if (/ipad|tablet|playbook|silk|(android(?!.*mobi))/i.test(ua)) return "Tablet";
+      if (/mobile|iphone|ipod|android|blackberry|iemobile|opera mini/i.test(ua)) return "Mobile";
+      return "Desktop";
+    }
+
+    function classifyReferrer() {
+      var rawRef = (document.referrer || "").trim();
+      var utmSource = "";
+      try {
+        var qs = new URLSearchParams(window.location.search || "");
+        utmSource = (qs.get("utm_source") || "").trim();
+      } catch (e) {}
+
+      var refHost = "";
+      if (rawRef) {
+        try {
+          refHost = new URL(rawRef).hostname.replace(/^www\./, "").toLowerCase();
+        } catch (e) {
+          refHost = "";
+        }
+      }
+
+      // Ignore self-referrals on the same host
+      var curHost = (window.location.hostname || "").replace(/^www\./, "").toLowerCase();
+      if (refHost && curHost && refHost === curHost) {
+        refHost = "";
+        rawRef = "";
+      }
+
+      var check = (utmSource || refHost || "").toLowerCase();
+      var source = "Direct";
+      if (check) {
+        if (check.indexOf("google.") !== -1 || check === "google") source = "Google Search";
+        else if (check.indexOf("klorixtech.com") !== -1 || check.indexOf("klorix") !== -1) source = "KlorixTech";
+        else if (check.indexOf("facebook.") !== -1 || check.indexOf("fb.") !== -1 || check === "fb" || check.indexOf("messenger.") !== -1) source = "Facebook";
+        else if (check.indexOf("youtube.") !== -1 || check.indexOf("youtu.be") !== -1) source = "YouTube";
+        else if (check.indexOf("instagram.") !== -1 || check === "ig") source = "Instagram";
+        else if (check.indexOf("t.co") !== -1 || check.indexOf("twitter.") !== -1 || check.indexOf("x.com") !== -1) source = "X / Twitter";
+        else if (check.indexOf("whatsapp") !== -1 || check.indexOf("t.me") !== -1 || check.indexOf("telegram") !== -1) source = "WhatsApp / Telegram";
+        else if (check.indexOf("bing.") !== -1 || check.indexOf("yahoo.") !== -1 || check.indexOf("duckduckgo.") !== -1) source = "Bing / Other Search";
+        else if (check.indexOf("linkedin.") !== -1) source = "LinkedIn";
+        else if (check.indexOf("tiktok.") !== -1) source = "TikTok";
+        else source = sanitizeText(refHost || utmSource, 60) || "Referral";
+      }
+
+      return {
+        source: source,
+        referrerHost: sanitizeText(refHost || (utmSource ? "utm:" + utmSource : "direct"), 120),
+        referrerUrl: sanitizeText(rawRef, 280),
+      };
+    }
+
+    function getCurrentPageLabel() {
+      var hash = (window.location.hash || "").split("?")[0];
+      if (hash && hash !== "#") return sanitizeText(hash, 100);
+      var path = window.location.pathname || "/";
+      return sanitizeText(path, 100) || "/";
+    }
+
+    function getSessionId() {
+      if (activeSessionId) return activeSessionId;
+      try {
+        var existing = sessionStorage.getItem(SESSION_ID_KEY);
+        if (existing && /^[a-zA-Z0-9_-]{8,64}$/.test(existing)) {
+          activeSessionId = existing;
+          return activeSessionId;
+        }
+      } catch (e) {}
+      activeSessionId = "v_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+      try { sessionStorage.setItem(SESSION_ID_KEY, activeSessionId); } catch (e) {}
+      return activeSessionId;
+    }
+
+    function init() {
+      if (initialized || !HMM.rtdb) return;
+      initialized = true;
+
+      var sid = getSessionId();
+      var refInfo = classifyReferrer();
+      var device = detectDeviceType();
+      var page = getCurrentPageLabel();
+      var isAuth = Boolean(HMM.auth && HMM.auth.currentUser);
+
+      detectVisitorGeo().then(function (geo) {
+        var country = sanitizeText(geo.country || "Unknown", 60);
+        var city = sanitizeText(geo.city || "", 60);
+
+        // 1. Real-time live visitor presence (auto-removed on tab close)
+        try {
+          activeLiveRef = HMM.rtdb.ref("siteAnalytics/live/" + sid);
+          var connRef = HMM.rtdb.ref(".info/connected");
+          connRef.on("value", function (snap) {
+            if (snap.val() !== true) return;
+            activeLiveRef.onDisconnect().remove().catch(function () {});
+            activeLiveRef.set({
+              ts: HMM.rtdbServerTimestamp(),
+              source: refInfo.source,
+              country: country,
+              city: city,
+              device: device,
+              page: getCurrentPageLabel(),
+              isAuth: Boolean(HMM.auth && HMM.auth.currentUser),
+            }).catch(function () {});
+          });
+        } catch (e) {}
+
+        // 2. Record visit once per browser session
+        var alreadyLogged = false;
+        try { alreadyLogged = sessionStorage.getItem(VISIT_LOGGED_KEY) === "1"; } catch (e) {}
+        if (!alreadyLogged) {
+          try { sessionStorage.setItem(VISIT_LOGGED_KEY, "1"); } catch (e) {}
+          var visitId = "vis_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+          try {
+            HMM.rtdb.ref("siteAnalytics/visits/" + visitId).set({
+              ts: HMM.rtdbServerTimestamp(),
+              source: refInfo.source,
+              referrerHost: refInfo.referrerHost,
+              referrerUrl: refInfo.referrerUrl,
+              country: country,
+              city: city,
+              device: device,
+              page: page,
+              isAuth: isAuth,
+            }).catch(function () {});
+          } catch (e) {}
+        }
+      });
+
+      // Keep live visitor's current page updated on navigation
+      window.addEventListener("hashchange", function () {
+        if (!activeLiveRef) return;
+        try {
+          activeLiveRef.update({
+            page: getCurrentPageLabel(),
+            ts: HMM.rtdbServerTimestamp(),
+            isAuth: Boolean(HMM.auth && HMM.auth.currentUser),
+          }).catch(function () {});
+        } catch (e) {}
+      });
+    }
+
+    function parseGoogleVerificationInput(rawInput) {
+      var val = String(rawInput || "").trim();
+      var result = { file: "", token: "" };
+      if (!val) return result;
+
+      // Match googleXXXXXXXX.html anywhere in string or URL
+      var fileMatch = val.match(/(google[a-zA-Z0-9]{8,40}\.html)/i);
+      if (fileMatch) {
+        result.file = fileMatch[1];
+        return result;
+      }
+
+      // Match <meta name="google-site-verification" content="TOKEN" />
+      var metaMatch = val.match(/content\s*=\s*["']([^"']+)["']/i);
+      if (metaMatch && metaMatch[1]) {
+        result.token = sanitizeText(metaMatch[1], 160);
+        return result;
+      }
+
+      // Otherwise treat as raw verification token (alphanumeric, -, _)
+      var cleaned = val.replace(/[^a-zA-Z0-9_\-]/g, "");
+      if (cleaned) {
+        result.token = cleaned.slice(0, 160);
+      }
+      return result;
+    }
+
+    return {
+      init: init,
+      parseGoogleVerificationInput: parseGoogleVerificationInput,
     };
   })();
 

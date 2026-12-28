@@ -234,7 +234,11 @@
       return;
     }
 
-    var activeTab = "ai";
+    var activeTab = "traffic";
+    var trafficRange = "7d";
+    var liveVisitorsMap = {};
+    var visitRecords = [];
+    var analyticsError = "";
     var isScanning = false;
     var scanLog = [];
     var data = {
@@ -251,13 +255,14 @@
 
     ctx.mainEl.innerHTML =
       '<div class="page-header"><div><h1 class="page-title">Admin &amp; Moderation Console</h1>' +
-      '<p class="page-subtitle">AI moderation, user impersonation, branding &amp; SEO, information feed, banner ads, and feed videos.</p></div>' +
+      '<p class="page-subtitle">Live traffic analytics, Search Console &amp; SEO, AI moderation, users, announcements, ads, and feed videos.</p></div>' +
       '<button type="button" id="admin-refresh-btn" class="btn btn-secondary btn-sm">Refresh data</button></div>' +
       '<div class="kpi-grid" id="admin-kpi-grid"></div>' +
       '<div class="card admin-console-card"><div class="tabs admin-console-tabs" id="admin-tabs">' +
-      '<button type="button" class="tab-btn active" data-tab="ai">' + U.ICONS.cpu + " AI Moderation</button>" +
+      '<button type="button" class="tab-btn active" data-tab="traffic">' + U.ICONS.globe + ' Traffic <span class="tab-count" id="adm-cnt-live">0</span></button>' +
+      '<button type="button" class="tab-btn" data-tab="branding">' + U.ICONS.sparkles + " SEO &amp; Search Console</button>" +
+      '<button type="button" class="tab-btn" data-tab="ai">' + U.ICONS.cpu + " AI Moderation</button>" +
       '<button type="button" class="tab-btn" data-tab="users">' + U.ICONS.users + ' Users <span class="tab-count" id="adm-cnt-users">0</span></button>' +
-      '<button type="button" class="tab-btn" data-tab="branding">' + U.ICONS.globe + " Branding &amp; SEO</button>" +
       '<button type="button" class="tab-btn" data-tab="announcements">' + U.ICONS.megaphone + ' Information Feed <span class="tab-count" id="adm-cnt-ann">0</span></button>' +
       '<button type="button" class="tab-btn" data-tab="ads">' + U.ICONS.sparkles + ' Ads <span class="tab-count" id="adm-cnt-ads">0</span></button>' +
       '<button type="button" class="tab-btn" data-tab="videos">' + U.ICONS.video + ' Feed Videos <span class="tab-count" id="adm-cnt-videos">0</span></button>' +
@@ -266,10 +271,25 @@
       '<button type="button" class="tab-btn" data-tab="posts">Posts <span class="tab-count" id="adm-cnt-posts">0</span></button>' +
       '</div><div id="admin-panel" class="admin-panel-body"><p class="text-muted">Loading admin console...</p></div></div>';
 
+    function getLiveVisitorList() {
+      var now = Date.now();
+      return Object.keys(liveVisitorsMap || {})
+        .map(function (k) { return Object.assign({ sid: k }, liveVisitorsMap[k] || {}); })
+        .filter(function (v) { return !v.ts || now - v.ts < 1000 * 60 * 30; })
+        .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    }
+
     function renderKpis() {
       var openReports = data.reports.filter(function (r) { return r.status === "open"; }).length;
       var adsList = data.promos.filter(function (p) { return p.promoType === "image_ad"; });
       var videosList = data.promos.filter(function (p) { return p.promoType !== "image_ad"; });
+      var liveCount = getLiveVisitorList().length;
+      var todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      var todayVisits = visitRecords.filter(function (v) { return (v.ts || 0) >= todayStart.getTime(); }).length;
+
+      var liveCntEl = document.getElementById("adm-cnt-live");
+      if (liveCntEl) liveCntEl.textContent = String(liveCount);
       document.getElementById("adm-cnt-ann").textContent = String(data.announcements.length);
       document.getElementById("adm-cnt-ads").textContent = String(adsList.length);
       document.getElementById("adm-cnt-videos").textContent = String(videosList.length);
@@ -279,13 +299,196 @@
       document.getElementById("adm-cnt-posts").textContent = String(data.posts.length);
 
       document.getElementById("admin-kpi-grid").innerHTML =
-        '<div class="kpi-card"><div class="kpi-label">AI Moderation</div><div class="kpi-value" style="font-size:20px;color:' +
-        (data.aiConfig.enabled ? "var(--accent)" : "var(--text-muted)") + ';">' +
-        (data.aiConfig.enabled ? "Active" : "Paused") + "</div></div>" +
-        '<div class="kpi-card"><div class="kpi-label">Active Ads &amp; Videos</div><div class="kpi-value" style="color:var(--accent);">' +
-        data.promos.filter(function (p) { return p.isActive; }).length + "</div></div>" +
+        '<div class="kpi-card"><div class="kpi-label"><span class="live-dot-inline"></span>Live Visitors Now</div><div class="kpi-value" style="color:var(--accent);">' +
+        liveCount + "</div></div>" +
+        '<div class="kpi-card"><div class="kpi-label">Today / Total Visits</div><div class="kpi-value">' +
+        todayVisits + " / " + visitRecords.length + "</div></div>" +
         '<div class="kpi-card"><div class="kpi-label">Open Reports</div><div class="kpi-value" style="color:var(--amber);">' + openReports + "</div></div>" +
         '<div class="kpi-card"><div class="kpi-label">Posts &amp; Users</div><div class="kpi-value">' + data.posts.length + " / " + data.users.length + "</div></div>";
+    }
+
+    function renderTrafficTab(panel) {
+      var liveList = getLiveVisitorList();
+      var now = Date.now();
+      var cutoff = 0;
+      if (trafficRange === "today") {
+        var d = new Date();
+        d.setHours(0, 0, 0, 0);
+        cutoff = d.getTime();
+      } else if (trafficRange === "7d") {
+        cutoff = now - 7 * 24 * 60 * 60 * 1000;
+      } else if (trafficRange === "30d") {
+        cutoff = now - 30 * 24 * 60 * 60 * 1000;
+      }
+
+      var filtered = visitRecords
+        .filter(function (v) { return cutoff === 0 || (v.ts || 0) >= cutoff; })
+        .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+
+      function buildBreakdown(items, keyFn) {
+        var counts = {};
+        items.forEach(function (it) {
+          var k = keyFn(it) || "Unknown";
+          counts[k] = (counts[k] || 0) + 1;
+        });
+        return Object.keys(counts)
+          .map(function (k) { return { label: k, count: counts[k] }; })
+          .sort(function (a, b) { return b.count - a.count; });
+      }
+
+      function renderBarList(rows, total, emptyMsg) {
+        if (!rows.length) {
+          return '<p class="text-muted" style="font-size:13px;">' + U.escapeHtml(emptyMsg) + "</p>";
+        }
+        return rows
+          .slice(0, 10)
+          .map(function (r) {
+            var pct = total > 0 ? Math.round((r.count / total) * 100) : 0;
+            return (
+              '<div class="traffic-bar-row">' +
+              '<div class="traffic-bar-head"><span class="traffic-bar-label">' + U.escapeHtml(r.label) + "</span>" +
+              '<span class="traffic-bar-stat"><strong>' + r.count + "</strong> (" + pct + "%)</span></div>" +
+              '<div class="traffic-bar-track"><div class="traffic-bar-fill" style="width:' + Math.max(pct, 3) + '%"></div></div>' +
+              "</div>"
+            );
+          })
+          .join("");
+      }
+
+      var sources = buildBreakdown(filtered, function (v) { return v.source || "Direct"; });
+      var locations = buildBreakdown(filtered, function (v) {
+        if (v.city && v.country && v.city !== v.country) return v.city + ", " + v.country;
+        return v.country || "Unknown";
+      });
+      var devices = buildBreakdown(filtered, function (v) { return v.device || "Desktop"; });
+      var pages = buildBreakdown(filtered, function (v) { return v.page || "/"; });
+      var topSource = sources.length ? sources[0].label : "—";
+      var topLocation = locations.length ? locations[0].label : "—";
+
+      var permWarningHtml = analyticsError
+        ? '<div class="alert alert-warning" style="margin-bottom:14px;">' +
+          "<strong>Realtime Database Permission Notice:</strong> " + U.escapeHtml(analyticsError) +
+          ' Please copy the updated <code>firebase/database.rules.json</code> rules into Firebase Console &rarr; Realtime Database &rarr; Rules and publish to activate live visitor tracking.</div>'
+        : "";
+
+      var liveRowsHtml = liveList.length
+        ? liveList
+            .slice(0, 20)
+            .map(function (lv) {
+              var loc = lv.city && lv.country && lv.city !== lv.country ? lv.city + ", " + lv.country : lv.country || "Unknown";
+              return (
+                '<div class="traffic-live-chip">' +
+                '<span class="live-dot-inline"></span>' +
+                '<strong>' + U.escapeHtml(lv.source || "Direct") + "</strong>" +
+                '<span>&middot; ' + U.escapeHtml(loc) + "</span>" +
+                '<span>&middot; ' + U.escapeHtml(lv.device || "Desktop") + "</span>" +
+                '<span class="font-mono" style="opacity:0.8;">' + U.escapeHtml(lv.page || "/") + "</span>" +
+                "</div>"
+              );
+            })
+            .join("")
+        : '<p class="text-muted" style="font-size:13px;">No active visitors recorded yet.</p>';
+
+      var recentTableHtml = filtered.length
+        ? '<div class="data-table-wrap"><table class="data-table responsive-table"><thead><tr>' +
+          "<th>Time</th><th>Source / Referrer</th><th>Location</th><th>Device</th><th>Landing Page</th><th>Visitor</th></tr></thead><tbody>" +
+          filtered
+            .slice(0, 60)
+            .map(function (v) {
+              var loc = v.city && v.country && v.city !== v.country ? v.city + ", " + v.country : v.country || "Unknown";
+              var hostSub = v.referrerHost && v.referrerHost !== "direct" ? '<div class="text-muted" style="font-size:11.5px;">' + U.escapeHtml(v.referrerHost) + "</div>" : "";
+              return (
+                "<tr>" +
+                '<td data-label="Time">' + U.escapeHtml(U.formatRelativeTime(v.ts || Date.now())) + "</td>" +
+                '<td data-label="Source"><strong>' + U.escapeHtml(v.source || "Direct") + "</strong>" + hostSub + "</td>" +
+                '<td data-label="Location">' + U.escapeHtml(loc) + "</td>" +
+                '<td data-label="Device">' + U.escapeHtml(v.device || "Desktop") + "</td>" +
+                '<td data-label="Landing Page" class="font-mono" style="font-size:12.5px;">' + U.escapeHtml(v.page || "/") + "</td>" +
+                '<td data-label="Visitor"><span class="badge ' + (v.isAuth ? "badge-accent" : "badge-neutral") + '">' + (v.isAuth ? "Member" : "Guest") + "</span></td>" +
+                "</tr>"
+              );
+            })
+            .join("") +
+          "</tbody></table></div>"
+        : '<div class="empty-state"><h3>No visits in this period</h3><p>Visits from Google, Facebook, KlorixTech, and direct visitors will appear here automatically.</p></div>';
+
+      panel.innerHTML =
+        permWarningHtml +
+        '<div class="traffic-toolbar">' +
+        '<div class="traffic-range-group">' +
+        '<button type="button" class="btn btn-sm ' + (trafficRange === "today" ? "btn-primary" : "btn-secondary") + '" data-traffic-range="today">Today</button>' +
+        '<button type="button" class="btn btn-sm ' + (trafficRange === "7d" ? "btn-primary" : "btn-secondary") + '" data-traffic-range="7d">7 Days</button>' +
+        '<button type="button" class="btn btn-sm ' + (trafficRange === "30d" ? "btn-primary" : "btn-secondary") + '" data-traffic-range="30d">30 Days</button>' +
+        '<button type="button" class="btn btn-sm ' + (trafficRange === "all" ? "btn-primary" : "btn-secondary") + '" data-traffic-range="all">All Time</button>' +
+        "</div>" +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" id="btn-jump-gsc" class="btn btn-secondary btn-sm">' + U.ICONS.globe + " Search Console &amp; Sitemap</button>" +
+        '<button type="button" id="btn-clear-traffic" class="btn btn-ghost btn-sm" style="color:var(--crimson);">Clear Logs</button>' +
+        "</div></div>" +
+
+        '<div class="traffic-summary-strip">' +
+        '<div class="traffic-mini-stat"><span>Active Now</span><strong style="color:var(--accent);"><span class="live-dot-inline"></span>' + liveList.length + "</strong></div>" +
+        '<div class="traffic-mini-stat"><span>Visits (' + U.escapeHtml(trafficRange.toUpperCase()) + ")</span><strong>" + filtered.length + "</strong></div>" +
+        '<div class="traffic-mini-stat"><span>Top Source</span><strong>' + U.escapeHtml(topSource) + "</strong></div>" +
+        '<div class="traffic-mini-stat"><span>Top Location</span><strong>' + U.escapeHtml(topLocation) + "</strong></div>" +
+        "</div>" +
+
+        '<div class="admin-section-box" style="margin-bottom:14px;">' +
+        '<div class="admin-section-head"><div><h3><span class="live-dot-inline"></span>Live Visitors Right Now (' + liveList.length + ")</h3>" +
+        '<p class="text-muted" style="font-size:12.5px;">Real-time view of guests and members browsing your site right now.</p></div></div>' +
+        '<div class="traffic-live-wrap" style="margin-top:10px;">' + liveRowsHtml + "</div></div>" +
+
+        '<div class="admin-grid-2" style="margin-bottom:14px;">' +
+        '<div class="admin-section-box"><h3>Traffic Sources (Referrers)</h3>' +
+        '<p class="text-muted" style="font-size:12.5px;margin:3px 0 12px;">Where visitors are coming from (Google, Facebook, KlorixTech, Direct, etc.).</p>' +
+        renderBarList(sources, filtered.length, "No traffic source data yet.") + "</div>" +
+        '<div class="admin-section-box"><h3>Visitor Locations (City &amp; Country)</h3>' +
+        '<p class="text-muted" style="font-size:12.5px;margin:3px 0 12px;">Geographic regions where visitors are accessing your site.</p>' +
+        renderBarList(locations, filtered.length, "No location data yet.") + "</div>" +
+        "</div>" +
+
+        '<div class="admin-grid-2" style="margin-bottom:14px;">' +
+        '<div class="admin-section-box"><h3>Devices</h3>' +
+        '<p class="text-muted" style="font-size:12.5px;margin:3px 0 12px;">Mobile, Desktop, and Tablet breakdown.</p>' +
+        renderBarList(devices, filtered.length, "No device data yet.") + "</div>" +
+        '<div class="admin-section-box"><h3>Top Landing Pages</h3>' +
+        '<p class="text-muted" style="font-size:12.5px;margin:3px 0 12px;">Most visited pages on your site.</p>' +
+        renderBarList(pages, filtered.length, "No page data yet.") + "</div>" +
+        "</div>" +
+
+        '<div class="admin-section-box"><h3 style="margin-bottom:10px;">Recent Visitor Activity</h3>' + recentTableHtml + "</div>";
+
+      panel.querySelectorAll("[data-traffic-range]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          trafficRange = btn.dataset.trafficRange || "7d";
+          renderTrafficTab(panel);
+        });
+      });
+
+      var jumpGsc = document.getElementById("btn-jump-gsc");
+      if (jumpGsc) {
+        jumpGsc.addEventListener("click", function () { switchTab("branding"); });
+      }
+
+      var clearBtn = document.getElementById("btn-clear-traffic");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", async function () {
+          if (!HMM.rtdb) return;
+          clearBtn.disabled = true;
+          clearBtn.textContent = "Clearing...";
+          try {
+            await HMM.rtdb.ref("siteAnalytics/visits").remove();
+            visitRecords = [];
+            U.showToast("Traffic visit logs cleared.", "success");
+            renderKpis();
+            renderTrafficTab(panel);
+          } catch (err) {
+            U.showToast(U.getFriendlyErrorMessage(err), "error");
+            clearBtn.disabled = false;
+            clearBtn.textContent = "Clear Logs";
+          }
+        });
+      }
     }
 
     function renderAiTab(panel) {
@@ -757,9 +960,61 @@
       var cfg = data.siteConfig;
       var uploadedLogo = "";
       var uploadedFavicon = "";
+      var activeSiteUrl = String(cfg.siteUrl || "https://community.klorixtech.com").replace(/\/+$/, "");
+      var activeVerifyFile = String(cfg.googleVerifyFile || "googlec18b4a09197a7a63.html").trim();
+      var activeVerifyToken = String(cfg.googleSiteVerification || "").trim();
+      var sitemapUrl = activeSiteUrl + "/sitemap.xml";
+      var robotsUrl = activeSiteUrl + "/robots.txt";
+      var verifyUrl = activeVerifyFile ? activeSiteUrl + "/" + activeVerifyFile : "";
 
       panel.innerHTML =
         '<form id="site-branding-form" class="auth-form">' +
+        '<div class="admin-section-box" style="margin-bottom:14px;">' +
+        '<div class="admin-section-head"><div><h3>Google Search Console, Sitemap &amp; Robots.txt</h3>' +
+        '<p class="text-muted" style="font-size:13px;margin-top:3px;">Paste your domain URL and Google Search Console verification filename (<code>googleXXXX.html</code>) or meta tag below, click Save, then click Verify in Google Search Console.</p></div>' +
+        '<a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Open Search Console &rarr;</a></div>' +
+
+        '<div class="admin-grid-2" style="margin-top:14px;">' +
+        '<div class="form-group"><label class="form-label" for="sc-site-url">Website Live Domain URL</label>' +
+        '<input id="sc-site-url" class="form-input font-mono" type="url" maxlength="200" value="' + U.escapeHtml(activeSiteUrl) + '" placeholder="https://community.klorixtech.com" />' +
+        '<span class="form-hint">Used automatically for Sitemap, Robots.txt, and Canonical SEO URLs.</span></div>' +
+
+        '<div class="form-group"><label class="form-label" for="sc-gsc-input">Search Console Verification (HTML Filename / URL / Meta Tag)</label>' +
+        '<input id="sc-gsc-input" class="form-input font-mono" type="text" maxlength="260" value="' +
+        U.escapeHtml(activeVerifyFile || activeVerifyToken) +
+        '" placeholder="google1234abcd5678.html  or  &lt;meta name=&quot;google-site-verification&quot; content=&quot;...&quot; /&gt;" />' +
+        '<span class="form-hint">Supports HTML File verification (recommended — works instantly on Vercel!) or HTML Meta Tag token.</span></div>' +
+        "</div>" +
+
+        '<div class="gsc-links-grid" style="margin-top:14px;">' +
+        '<div class="gsc-link-card">' +
+        '<div class="gsc-link-title">Sitemap URL (Submit in Search Console)</div>' +
+        '<div class="gsc-link-row">' +
+        '<code class="gsc-link-code" id="gsc-sitemap-val">' + U.escapeHtml(sitemapUrl) + "</code>" +
+        '<button type="button" class="btn btn-secondary btn-sm" data-copy-val="' + U.escapeHtml(sitemapUrl) + '">Copy</button>' +
+        '<a href="' + U.escapeHtml(sitemapUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Test</a>' +
+        "</div></div>" +
+
+        '<div class="gsc-link-card">' +
+        '<div class="gsc-link-title">Robots.txt URL (Auto-Configured)</div>' +
+        '<div class="gsc-link-row">' +
+        '<code class="gsc-link-code" id="gsc-robots-val">' + U.escapeHtml(robotsUrl) + "</code>" +
+        '<button type="button" class="btn btn-secondary btn-sm" data-copy-val="' + U.escapeHtml(robotsUrl) + '">Copy</button>' +
+        '<a href="' + U.escapeHtml(robotsUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Test</a>' +
+        "</div></div>" +
+
+        (verifyUrl
+          ? '<div class="gsc-link-card">' +
+            '<div class="gsc-link-title">Google Verification File URL (Active on Vercel)</div>' +
+            '<div class="gsc-link-row">' +
+            '<code class="gsc-link-code" id="gsc-verify-val">' + U.escapeHtml(verifyUrl) + "</code>" +
+            '<button type="button" class="btn btn-secondary btn-sm" data-copy-val="' + U.escapeHtml(verifyUrl) + '">Copy</button>' +
+            '<a href="' + U.escapeHtml(verifyUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Test</a>' +
+            "</div></div>"
+          : "") +
+        "</div>" +
+        "</div>" +
+
         '<div class="admin-grid-2">' +
         '<div class="admin-section-box">' +
         "<h3>Website Identity &amp; Logos</h3>" +
@@ -783,7 +1038,7 @@
         "</div>" +
 
         '<div class="admin-section-box">' +
-        "<h3>SEO Meta Tags</h3>" +
+        "<h3>SEO Meta Tags &amp; App Link</h3>" +
         '<p class="text-muted" style="font-size:13px;margin:4px 0 14px;">Dynamically updates &lt;title&gt;, meta description, keywords, and OpenGraph tags.</p>' +
         '<div class="form-group"><label class="form-label" for="sc-meta-desc">SEO Meta Description</label>' +
         '<textarea id="sc-meta-desc" class="form-textarea" maxlength="320">' + U.escapeHtml(cfg.metaDescription) + "</textarea>" +
@@ -797,6 +1052,22 @@
         '<button type="submit" id="sc-save-btn" class="btn btn-primary">Save &amp; Apply Globally</button>' +
         '<button type="button" id="sc-reset-btn" class="btn btn-secondary">Reset KLORIX Defaults</button>' +
         "</div></div></div></form>";
+
+      panel.querySelectorAll("[data-copy-val]").forEach(function (copyBtn) {
+        copyBtn.addEventListener("click", function () {
+          var val = copyBtn.getAttribute("data-copy-val") || "";
+          if (!val) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(val).then(function () {
+              U.showToast("Copied to clipboard!", "success");
+            }).catch(function () {
+              U.showToast("Copy failed — select and copy manually.", "warning");
+            });
+          } else {
+            U.showToast("Select and copy the URL manually.", "info");
+          }
+        });
+      });
 
       var logoUrlInp = document.getElementById("sc-logo-url");
       var logoPreview = document.getElementById("sc-logo-preview");
@@ -845,7 +1116,7 @@
           await HMM.db.collection("siteConfig").doc("general").set(resetPayload, { merge: true });
           HMM.siteConfig.applyToDom(HMM.siteConfig.DEFAULT);
           HMM.siteConfig.saveCache(HMM.siteConfig.DEFAULT);
-          U.showToast("Site branding reset to KLORIX defaults.", "success");
+          U.showToast("Site branding & SEO reset to KLORIX defaults.", "success");
           await loadAll();
         } catch (err) {
           U.showToast(U.getFriendlyErrorMessage(err), "error");
@@ -863,6 +1134,16 @@
             var appUrlErr = U.validateOptionalUrl(rawAppUrl);
             if (appUrlErr) throw new Error("Mobile App URL: " + appUrlErr);
           }
+          var rawSiteUrl = (document.getElementById("sc-site-url").value || "").trim().replace(/\/+$/, "");
+          if (rawSiteUrl) {
+            var siteUrlErr = U.validateOptionalUrl(rawSiteUrl);
+            if (siteUrlErr) throw new Error("Website Domain URL: " + siteUrlErr);
+          }
+          var rawGsc = (document.getElementById("sc-gsc-input").value || "").trim();
+          var parsedGsc = HMM.analytics ? HMM.analytics.parseGoogleVerificationInput(rawGsc) : { file: "", token: "" };
+          var nextVerifyFile = parsedGsc.file || (rawGsc ? "" : (cfg.googleVerifyFile || ""));
+          var nextVerifyToken = parsedGsc.token || (parsedGsc.file ? (cfg.googleSiteVerification || "") : "");
+
           var nextCfg = {
             siteName: U.sanitizeText(document.getElementById("sc-name").value, 80) || "KLORIX",
             tagline: U.sanitizeText(document.getElementById("sc-tagline").value, 140),
@@ -871,6 +1152,9 @@
             metaDescription: U.sanitizeText(document.getElementById("sc-meta-desc").value, 320),
             metaKeywords: U.sanitizeText(document.getElementById("sc-meta-keys").value, 320),
             mobileAppUrl: rawAppUrl,
+            siteUrl: rawSiteUrl || "https://community.klorixtech.com",
+            googleVerifyFile: nextVerifyFile,
+            googleSiteVerification: nextVerifyToken,
             primaryAdminUid: data.siteConfig.primaryAdminUid || ctx.user.uid,
             updatedAt: HMM.serverTimestamp(),
           };
@@ -878,9 +1162,8 @@
           HMM.siteConfig.applyToDom(nextCfg);
           HMM.siteConfig.saveCache(nextCfg);
           data.siteConfig = Object.assign({}, data.siteConfig, nextCfg);
-          U.showToast("Logo, favicon & SEO meta tags applied across all pages!", "success");
-          btn.disabled = false;
-          btn.textContent = "Save & Apply Globally";
+          U.showToast("SEO, Search Console verification & branding saved!", "success");
+          renderBrandingTab(panel);
         } catch (err) {
           U.showToast(U.getFriendlyErrorMessage(err), "error");
           btn.disabled = false;
@@ -894,6 +1177,7 @@
       var panel = document.getElementById("admin-panel");
       if (!panel) return;
 
+      if (activeTab === "traffic") { renderTrafficTab(panel); return; }
       if (activeTab === "ai") { renderAiTab(panel); return; }
       if (activeTab === "ads") { renderPromoSectionTab(panel, "ads"); return; }
       if (activeTab === "videos") { renderPromoSectionTab(panel, "videos"); return; }
@@ -1221,6 +1505,50 @@
         }
       }
     });
+
+    if (HMM.rtdb) {
+      var liveRef = HMM.rtdb.ref("siteAnalytics/live");
+      var visitsQuery = HMM.rtdb.ref("siteAnalytics/visits").orderByChild("ts").limitToLast(500);
+
+      var onLiveVal = function (snap) {
+        analyticsError = "";
+        liveVisitorsMap = snap.val() || {};
+        renderKpis();
+        if (activeTab === "traffic") {
+          var p = document.getElementById("admin-panel");
+          if (p) renderTrafficTab(p);
+        }
+      };
+      var onVisitsVal = function (snap) {
+        analyticsError = "";
+        var raw = snap.val() || {};
+        visitRecords = Object.keys(raw).map(function (k) {
+          return Object.assign({ id: k }, raw[k] || {});
+        });
+        renderKpis();
+        if (activeTab === "traffic") {
+          var p = document.getElementById("admin-panel");
+          if (p) renderTrafficTab(p);
+        }
+      };
+      var onAnalyticsErr = function (err) {
+        analyticsError = (err && err.message) || "Permission denied reading siteAnalytics.";
+        if (activeTab === "traffic") {
+          var p = document.getElementById("admin-panel");
+          if (p) renderTrafficTab(p);
+        }
+      };
+
+      liveRef.on("value", onLiveVal, onAnalyticsErr);
+      visitsQuery.on("value", onVisitsVal, onAnalyticsErr);
+
+      if (ctx.registerCleanup) {
+        ctx.registerCleanup(function () {
+          try { liveRef.off("value", onLiveVal); } catch (e) {}
+          try { visitsQuery.off("value", onVisitsVal); } catch (e) {}
+        });
+      }
+    }
 
     await loadAll();
   }

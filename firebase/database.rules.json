@@ -92,6 +92,23 @@
           ".validate": "newData.hasChildren(['senderId', 'text', 'createdAt', 'read']) && newData.child('senderId').isString() && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 2000 && newData.child('createdAt').isNumber() && newData.child('read').isBoolean() && (!newData.hasChild('senderName') || (newData.child('senderName').isString() && newData.child('senderName').val().length <= 80))"
         }
       }
+    },
+    "siteAnalytics": {
+      ".read": "auth != null && auth.token.email === 'tahasinahammed58@gmail.com'",
+      ".write": "auth != null && auth.token.email === 'tahasinahammed58@gmail.com'",
+      "live": {
+        "$sessionId": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['ts', 'source', 'country', 'device', 'page']) && newData.child('ts').isNumber() && newData.child('source').isString() && newData.child('source').val().length <= 80 && newData.child('country').isString() && newData.child('country').val().length <= 80 && (!newData.hasChild('city') || (newData.child('city').isString() && newData.child('city').val().length <= 80)) && newData.child('device').isString() && newData.child('device').val().length <= 24 && newData.child('page').isString() && newData.child('page').val().length <= 120"
+        }
+      },
+      "visits": {
+        ".indexOn": ["ts"],
+        "$visitId": {
+          ".write": "!data.exists() || (auth != null && auth.token.email === 'tahasinahammed58@gmail.com')",
+          ".validate": "newData.hasChildren(['ts', 'source', 'referrerHost', 'country', 'device', 'page']) && newData.child('ts').isNumber() && newData.child('source').isString() && newData.child('source').val().length <= 80 && newData.child('referrerHost').isString() && newData.child('referrerHost').val().length <= 120 && (!newData.hasChild('referrerUrl') || (newData.child('referrerUrl').isString() && newData.child('referrerUrl').val().length <= 300)) && newData.child('country').isString() && newData.child('country').val().length <= 80 && (!newData.hasChild('city') || (newData.child('city').isString() && newData.child('city').val().length <= 80)) && newData.child('device').isString() && newData.child('device').val().length <= 24 && newData.child('page').isString() && newData.child('page').val().length <= 120"
+        }
+      }
     }
   }
 }

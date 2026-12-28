@@ -40,9 +40,9 @@
 }
 
 .auth-hero-brand img {
-  height: 44px;
+  height: 58px;
   width: auto;
-  max-width: 220px;
+  max-width: 260px;
   object-fit: contain;
   display: block;
 }
@@ -126,9 +126,9 @@
 }
 
 .auth-mobile-brand img {
-  height: 36px;
+  height: 48px;
   width: auto;
-  max-width: 200px;
+  max-width: 220px;
   object-fit: contain;
   display: block;
 }
@@ -140,9 +140,9 @@
 }
 
 .auth-gate-logo {
-  height: 38px;
+  height: 50px;
   width: auto;
-  max-width: 200px;
+  max-width: 225px;
   object-fit: contain;
   display: block;
 }
